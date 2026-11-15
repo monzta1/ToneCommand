@@ -13,10 +13,11 @@ header and a build is refused until you say which device it is for.
 |---|---|---|---|
 | **Fractal FM9** | Full | From the unit | The reference implementation. Blocks, scenes, cabs, modifiers, stores, preset files |
 | **BOSS IR-2** | Full, all 7 parameters, plus IR install | From the unit | Amp voicing, tone stack, ambience. Announces its own knob moves. Load your own cab IRs |
-| **Fractal FM3** | Read-only, through a USB MIDI interface (unreleased after 1.5.9) | From the unit | No MIDI over USB: choose the interface on its 5-pin MIDI ports in the Devices FM3 card (#221). Unverified on a real FM3 |
+| **Fractal FM3** | Presets, scenes, block on/off and channel, and the measured amp, reverb and delay settings (below), through a USB MIDI interface | From the unit | No MIDI over USB: choose the interface on its 5-pin MIDI ports in the Devices FM3 card (#221). Proven on a tester's FM3, fw 13.00 (#40) |
 | **HeadRush** | Rigs and parameters | From the unit | Core-verified. One verification rerun and one acked-too-early defect still open (#33, #166) |
 | **Fractal Axe-Fx III** | Read-only (new in 1.6.0) | From the unit | Presets, scenes, firmware, block bypass and channels. Mark I, Mark II and Turbo. Verified on a Mark II against Axe-Edit |
-| **IK Multimedia ToneX** | None, by design | Observed | Captures listed, nothing written. The upload path is undecoded (#27) and stays closed |
+| **IK Multimedia ToneX One** | Full: presets in slots, mode, cab sim, every setting of the preset playing (new in 1.6.8) | From the unit | USB serial, no MIDI. Every change read back; backup of all twenty presets before the first change. Tone models load with the TONEX Editor (#334) |
+| **IK Multimedia ToneX** (the bigger pedal) | None, by design | Observed | Captures listed, nothing written. The upload path is undecoded (#27) and stays closed |
 
 Wanted next, each with hardware as the only real blocker: full FM3 control
 (#40), Axe-Fx III editing (#190), AM4 (#41), VP4 (#191), Kemper, Boss ES-5. A device
@@ -38,7 +39,7 @@ Other FM9 variants share the model byte and should behave identically but are
 untested. The FM3 is a different case (below); the Axe-Fx III uses a different
 model byte and has its own read-only adapter (below).
 
-## Fractal FM3 (through a MIDI interface, read-only)
+## Fractal FM3 (through a MIDI interface, partly read-only)
 
 **The FM3 does not do MIDI over USB.** Its USB port carries only Fractal's own
 channel (COM over USB) for FM3-Edit, Fractal-Bot and Cab-Lab; it never appears
@@ -65,14 +66,28 @@ setting to choose a different port.
 
 Once connected, ToneCommand addresses the FM3 through the FM9's own code with
 the FM3's model byte: it shows the loaded preset, the eight scenes and which
-blocks are on, and switches presets and scenes. Read-only is enforced at the
-FM3's MIDI port (only Fractal's documented queries plus preset and scene
-switching), because the FM3's block and parameter map has only been proven on
-an FM9.
+blocks are on, switches presets and scenes, turns blocks on and off and
+switches their channels. All of that was proven on a tester's FM3 (fw 13.00)
+by writing and reading back.
 
-**Not yet verified on a real FM3.** The interface route and the model byte
-(taken from preset files) still need a hardware check by an FM3 owner;
-simulator checks do not establish hardware support. Full support is #40.
+**Settings.** The FM3 keeps a block's settings in its own order, not the
+FM9's: the amp's Gain is the FM9's parameter 11 and the FM3's 7, and the
+reverb's Mix the FM9's 0 and the FM3's 13. ToneCommand reads and changes only
+the settings measured on a real FM3, one knob at a time, each with the
+screen's reading to fix its scale (`fm9/fm3_map.py`):
+
+| Block (instance 1) | Settings |
+|---|---|
+| Amp | Level, Balance, Gain, Bass, Mid, Treble, Master, Presence |
+| Reverb | Mix, Level, Balance, Time, High Cut, Predelay |
+| Delay | Mix, Level, Balance, Time, Feedback |
+
+Every change goes to the edit buffer and is read back from the unit before
+it counts. Anything else (amp and effect models, cabs, other settings, second
+instances, the grid, names, storing) stays refused at the FM3's MIDI port,
+and a request for one says which settings the FM3 can change. The map was
+measured on one amp model; a delay synced to tempo plays its tempo time, not
+the Time setting. Full support is #40.
 
 ## BOSS IR-2
 
@@ -167,7 +182,41 @@ supported and useful, and it is honest about being unfinished: #33 is held open
 for one verification rerun and #166 records a real defect, where the device
 acknowledges a rig load before the chain has actually been replaced.
 
-## IK Multimedia ToneX
+## IK Multimedia ToneX One
+
+New in 1.6.8 (#334). Plug the One in over USB and close IK's TONEX Editor
+(both talk to the pedal over the same link). ToneCommand finds it by its USB
+identity and shows:
+
+- the twenty presets, and which sit in slot A, slot B and the stomp slot,
+  drawn the way IK's editor draws them: dual mode's A and B, stomp mode's
+  slot, each card in the preset's own colour with its character (CLEAN,
+  HI-GAIN), the slot playing lit. Click a card to play it; pick a preset on
+  a card to put it there.
+- the mode (dual: the switch flips A and B; stomp: it turns the stomp slot
+  on and off), the cab sim and the input trim.
+- every setting of the preset playing: amp model gain, volume, presence and
+  depth, EQ, noise gate, compressor, reverb, modulation and delay.
+
+Each can be changed from the page or by asking for a sound ("put the best
+clean amp for my overdrive pedals on both A and B"). Every change is read
+back from the pedal before it shows.
+
+**The One saves every change at once.** There is no edit buffer to discard
+and no undo on the pedal, so before the first change of a session
+ToneCommand writes a backup of all twenty presets and the pedal's state to
+`~/.tonecommand/tonex_one/backups/` and says where.
+
+Not here: loading new tone models onto the pedal (use the TONEX Editor),
+renaming presets, and Windows (macOS and Linux for now). Five settings whose
+meaning is not settled are shown nowhere and never written. Unplugging and
+plugging back in is picked up on its own.
+
+The protocol was decoded by the community, vit3k/tonex_controller and
+Builty/TonexOneController (see THIRD_PARTY_NOTICES.md), and every message
+ToneCommand sends was checked on a real One (fw 1.3.17).
+
+## IK Multimedia ToneX (the bigger pedal)
 
 Read-only on purpose. ToneCommand lists what captures are loaded and reports
 what the pedal announces over its serial port, and it has no code path that

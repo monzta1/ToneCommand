@@ -86,9 +86,48 @@ def _host_name(netloc: str) -> str:
     return m.group(1).strip("[]") if m else ""
 
 
+#: #340: the largest request body any route takes. The biggest real one is a
+#: preset bank or a batch of captures, a few megabytes; this leaves room for
+#: that and refuses anything that would only exhaust memory.
+MAX_BODY_BYTES = 64 * 1024 * 1024
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+#: #340: every request that changes something carries this install's access
+#: key (fm9/access.py), as the cookie the opening link set or as a header.
+#: Off only in the test suite's own fixture, which turns it back on where
+#: the key is what is being tested.
+_REQUIRE_ACCESS_KEY = True
+_NEEDS_KEY = ("This browser cannot make changes yet. Open ToneCommand from the "
+              "link it showed when it started (run `tonecommand --link` to see "
+              "it again).")
+
+
+def _has_access_key(scope) -> bool:
+    """The key as our header or our cookie. The Cookie header is split by
+    hand: http.cookies stops silently at the first cookie it cannot parse,
+    and cookies are shared by every app on 127.0.0.1, so one odd cookie from
+    another local tool would otherwise hide ours and lock the user out."""
+    from fm9 import access
+    for k, v in scope.get("headers", []):
+        name = k.decode("latin-1").lower()
+        if name == access.HEADER and access.matches(v.decode("latin-1").strip()):
+            return True
+        if name == "cookie":
+            for part in v.decode("latin-1").split(";"):
+                cname, sep, cvalue = part.strip().partition("=")
+                if sep and cname == access.COOKIE and access.matches(cvalue.strip().strip('"')):
+                    return True
+    return False
+
+
 class _LocalOnly:
     """Refuse requests whose Host is not this machine, and cross-origin
-    writes. Pure ASGI, so the streaming routes pass through untouched."""
+    writes, and bodies over MAX_BODY_BYTES. Pure ASGI, so the streaming
+    routes pass through untouched."""
 
     def __init__(self, app):
         self.inner = app
@@ -113,12 +152,60 @@ class _LocalOnly:
                 # origin is exactly http://<Host>.
                 if origins and origins[0].lower() != f"http://{hosts[0].lower()}":
                     refusal = "Cross-origin requests may not change anything here."
+            if refusal is None and _REQUIRE_ACCESS_KEY and (
+                    scope["type"] == "websocket"
+                    or scope.get("method", "GET") not in _SAFE_METHODS) \
+                    and not _has_access_key(scope):
+                # #340: a change needs this install's key, which only the
+                # browser opened through ToneCommand's own link holds.
+                if scope["type"] == "websocket":
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
+                await JSONResponse({"error": _NEEDS_KEY, "needsKey": True},
+                                   status_code=401)(scope, receive, send)
+                return
             if refusal is not None:
                 if scope["type"] == "websocket":
                     await send({"type": "websocket.close", "code": 1008})
                     return
                 await JSONResponse({"error": refusal}, status_code=403)(scope, receive, send)
                 return
+        if scope["type"] == "http":
+            too_big = JSONResponse({"error": "That request is too large."}, status_code=413)
+            for k, v in scope.get("headers", []):
+                if k.lower() == b"content-length":
+                    try:
+                        declared = int(v)
+                    except ValueError:
+                        declared = MAX_BODY_BYTES + 1
+                    if declared > MAX_BODY_BYTES:
+                        await too_big(scope, receive, send)
+                        return
+            # A body sent without a length (chunked) is counted as it arrives.
+            seen = 0
+            started = False
+
+            async def counted_receive():
+                nonlocal seen
+                message = await receive()
+                if message.get("type") == "http.request":
+                    seen += len(message.get("body", b""))
+                    if seen > MAX_BODY_BYTES:
+                        raise _BodyTooLarge()
+                return message
+
+            async def tracked_send(message):
+                nonlocal started
+                if message.get("type") == "http.response.start":
+                    started = True
+                await send(message)
+
+            try:
+                await self.inner(scope, counted_receive, tracked_send)
+            except _BodyTooLarge:
+                if not started:
+                    await too_big(scope, receive, send)
+            return
         await self.inner(scope, receive, send)
 
 
@@ -222,6 +309,8 @@ DEVICE_KINDS = {
     # #212: read-only through the FM9 module, addressed as an FM3.
     "fm3": "Fractal FM3",
     "axefx3": "Fractal Axe-Fx III",
+    # #334: full control over its USB serial link (no MIDI on this pedal).
+    "tonex_one": "IK Multimedia ToneX One",
 }
 #: Chosen explicitly, by kind, through /api/device/select. None means no
 #: choice has been made, which is only a problem when there is a choice.
@@ -266,6 +355,10 @@ def available_devices() -> list[dict]:
     # #212: an FM3 is listed when DPDP sees its port, like the IR-2.
     if os.environ.get("TONECOMMAND_FM3_SIM") == "1" or _fm3_port_present():
         out.append({"kind": "fm3", "label": DEVICE_KINDS["fm3"]})
+    # #334: a ToneX One is listed when its USB identity is on the bus.
+    if os.environ.get("TONECOMMAND_TONEX_ONE_SIM") == "1" or any(
+            d["kind"] == "tonex_one" for d in detected_devices()):
+        out.append({"kind": "tonex_one", "label": DEVICE_KINDS["tonex_one"]})
     return out
 
 
@@ -354,6 +447,19 @@ def _build_context(kind: str, *, axefx3_chassis=None) -> DeviceContext:
         # with, exactly as the ToneX context does; nothing reads it here.
         return DeviceContext("ir2", FM9_REGISTRY, IR2Adapter(client=client),
                              DEVICE_KINDS["ir2"])
+    if kind == "tonex_one":
+        # #334: the pedal by its USB identity, or the simulator seeded from
+        # a real One's capture.
+        from devices.tonex_one.adapter import ToneXOneAdapter
+        from devices.tonex_one.client import ToneXOneClient
+        if os.environ.get("TONECOMMAND_TONEX_ONE_SIM") == "1":
+            from devices.tonex_one.sim import SimLink
+            client = ToneXOneClient(SimLink())
+            client.SETTLE = (0.0,)
+        else:
+            client = ToneXOneClient()
+        return DeviceContext("tonex_one", FM9_REGISTRY, ToneXOneAdapter(client),
+                             DEVICE_KINDS["tonex_one"])
     if kind == "fm3":
         # #212: the FM9 module addressed as an FM3, read-only at its port.
         # The FM9 registry is lent for the status dump's block names; no
@@ -2028,6 +2134,52 @@ def scene_names(fm9: DeviceAdapter) -> list[dict]:
     return out
 
 
+def _fm3_knob_values(fm3, blocks, values: dict, meta: dict) -> None:
+    """#40: the FM3's measured settings, for the page's knobs.
+
+    The FM9 loop above reads nothing on an FM3 (its block read is the FM9's
+    layout, so the FM3 handle answers it with nothing). This reads each
+    measured block once, at the FM3's own places, and describes each
+    setting on the scale measured on an FM3, so a knob's range is the
+    unit's (delay Time runs to 16000 ms there). The knobs write through
+    /api/apply set_param, which the FM3 handle already maps and reads back."""
+    from fm9 import fm3_map
+    # A block read that gets no answer waits out its whole timeout, under
+    # the lock every write also needs. After one miss this poll reads no
+    # further blocks, and the next few polls skip the knobs, so a lossy link
+    # costs one timeout now and then rather than several on every poll.
+    if _fm3_knob_backoff["skip"] > 0:
+        _fm3_knob_backoff["skip"] -= 1
+        return
+    for b in blocks:
+        fam = reg.family_of_effect_id(b.effect_id)
+        if not fam or fam[1] != 1 or fm3_map.EFFECT_IDS.get(fam[0]) != b.effect_id:
+            continue
+        fname = fam[0]
+        got = fm3.fm3_settings(fname, b.channel, max(1, b.channels_supported))
+        if not got:
+            _fm3_knob_backoff["skip"] = _FM3_KNOB_SKIP
+            return
+        for pid in fm3_map.PAGE_ORDER[fname]:
+            if pid not in got:
+                continue
+            s, m = reg.spec(fname, pid, 1), fm3_map.lookup(fname, pid)
+            values[s.name] = got[pid]
+            meta[s.name] = {"family": fname, "instance": 1, "param": s.name,
+                            "min": m.dmin, "max": m.dmax, "scale": m.scale,
+                            "unit": _FM3_UNITS.get(s.name, s.unit or ""),
+                            "label": m.label}
+
+
+#: Polls to skip the FM3's knob reads after a block read went unanswered.
+_FM3_KNOB_SKIP = 3
+_fm3_knob_backoff = {"skip": 0}
+
+#: The registry calls these two plain numbers; on the FM3 screen (and the
+#: FM9's) they read in dB and %, so the knobs say so.
+_FM3_UNITS = {"REVERB_LEVEL": "db", "DELAY_FEED": "percent"}
+
+
 def snapshot(fm9: DeviceAdapter) -> dict:
     if device_context().kind == "axefx3":
         from devices.axefx3.adapter import snapshot as readonly_snapshot
@@ -2134,6 +2286,8 @@ def snapshot(fm9: DeviceAdapter) -> dict:
                             # like the unit rather than like our variable names
                             "label": (s.label or s.name.split("_", 1)[-1]),
                         }
+    if device_context().kind == "fm3":
+        _fm3_knob_values(fm9, blocks, values, meta)
     out_state = {
         "connected": True,
         # label, not just number: the wire numbers presets 0-511 and every
@@ -2408,9 +2562,20 @@ _SERVER_VERSION_SLOT = re.compile(r"(<span\b[^>]*\bdata-server-version\b[^>]*>)(
 
 
 @app.get("/")
-def index():
+def index(key: str = ""):
     """The page, with the running version filled in by the server (#282),
-    so it shows even when the page's own script fails to run."""
+    so it shows even when the page's own script fails to run.
+
+    #340: opened as /?key=..., the key becomes a cookie this browser keeps
+    and the page reloads at the plain address, so the key does not stay in
+    the address bar, the history or a bookmark."""
+    if key:
+        from fm9 import access
+        resp = RedirectResponse("/", status_code=303)
+        if access.matches(key):
+            resp.set_cookie(access.COOKIE, access.key(), max_age=10 * 365 * 24 * 3600,
+                            httponly=True, samesite="strict", path="/")
+        return resp
     import html as _html
     page = resource_path("ui", "index.html").read_text(encoding="utf-8")
     badge = _html.escape(_badge_text())
@@ -2681,6 +2846,24 @@ def _drop_silent_fm3() -> None:
     select_device_context(DeviceContext(ctx.kind, ctx.registry, None, ctx.label))
 
 
+def _tonex_one_reconnect() -> None:
+    """#334: an unplugged ToneX One leaves a dead serial handle behind. On a
+    failed read, drop it and open the pedal again if it is back on USB, so
+    plugging it back in is all it takes. Opening sends only a hello."""
+    import os
+    if device_context().kind != "tonex_one" or \
+            os.environ.get("TONECOMMAND_TONEX_ONE_SIM") == "1":
+        return
+    try:
+        device_context().adapter.close()
+    except Exception:      # noqa: BLE001  a dead handle is being dropped anyway
+        pass
+    try:
+        select_device_context(_build_context("tonex_one"))
+    except Exception as e:      # noqa: BLE001  not back yet; the next poll tries again
+        log.info("tonex_one: not reconnected yet: %s", e)
+
+
 def _named_param_state(adapter, device: dict) -> dict:
     """The state block for a device whose surface is named parameters.
 
@@ -2694,9 +2877,15 @@ def _named_param_state(adapter, device: dict) -> dict:
     rows = []
     for spec in adapter.named_params():
         value = patch.get(spec["name"])
-        rows.append({"name": spec["name"], "value": value,
-                     "lo": spec["lo"], "hi": spec["hi"],
-                     "options": spec["options"]})
+        row = {"name": spec["name"], "value": value,
+               "lo": spec["lo"], "hi": spec["hi"],
+               "options": spec["options"]}
+        # #334: a device that groups its settings says how, so the page can
+        # draw a section per group (the ToneX One's gate, EQ, reverb, ...).
+        for extra in ("group", "about", "step", "option_tags", "option_colors"):
+            if spec.get(extra):
+                row[extra] = spec[extra]
+        rows.append(row)
     # NOT "params": that key is the FM9's own block/parameter metadata, and
     # renderParams() read this list as if it were that dict and threw, which
     # landed in refresh()'s catch and painted the header OFFLINE for a pedal
@@ -2729,6 +2918,7 @@ def api_state():
                 raise
             except Exception as e:      # noqa: BLE001  reported, not swallowed
                 note_connection(False, str(e))           # #212: in the report too
+                _tonex_one_reconnect()
                 return JSONResponse({"connected": False, "error": str(e),
                                      "gig_mode": _gig_mode["on"],
                                      "device": device}, status_code=200)
@@ -2996,6 +3186,17 @@ def _fit_planned_renames(actions: list) -> None:
                 else _fit_build_name(raw)
 
 
+def named_planning(adapter):
+    """#334: the planning module (prompt, schema, validator) of a device
+    whose surface is named parameters. A device brings its own as
+    `PLANNING`; the IR-2, which came first, is the fallback."""
+    mod = getattr(adapter, "PLANNING", None)
+    if mod is not None:
+        return mod
+    from devices.ir2 import planning
+    return planning
+
+
 def _describe_build_for_device(body: BuildBody, spec: dict, dev, on_status=None, cancel=None):
     """#230: a source built on a device that declares named parameters. A rig
     is compiled against what the device publishes (rigcompile.compile_for_params)
@@ -3004,7 +3205,7 @@ def _describe_build_for_device(body: BuildBody, spec: dict, dev, on_status=None,
     those. The plan comes from the device's own prompt, schema and validator,
     then the same validation every plan gets. No FM9 is read."""
     from fm9 import riggraph, rigcompile
-    from devices.ir2 import planning as devplan
+    devplan = named_planning(dev)
     label = device_context().label or "this device"
     compiled = {}
     if spec.get("rig"):
@@ -3459,7 +3660,7 @@ def _plan_counting(prompt: str, context: str, on_count=None, cancel=None):
     adapter = device_context().adapter
     if getattr(adapter, "capabilities", None) and \
             adapter.capabilities().has_named_params:
-        from devices.ir2 import planning as devplan
+        devplan = named_planning(adapter)
         return planner.plan(prompt, devplan.device_state(adapter),
                             devplan.param_reference(adapter),
                             system=devplan.SYSTEM, shape=devplan.SHAPE,
@@ -3567,6 +3768,10 @@ def _will_lay_template(body) -> bool:
                               a decline absorbed here would silently switch
                               the build to the splice path.
     """
+    if device_context().kind == "fm3":
+        # #40: no template is ever laid on an FM3 (its grid read is refused
+        # at the port, and add_block is not among what it may plan)
+        return False
     try:
         with _lock:
             grid = get_fm9().read_grid()
@@ -3594,12 +3799,10 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
         return {"error": "say which device this build is for: "
                          + ", ".join(d["label"] for d in avail),
                 "ambiguous_device": [d["kind"] for d in avail]}
-    # #212: the FM3 is read-only; every action the planner writes is
-    # FM9-shaped, so nothing is planned for it, in words, before any model
-    # is asked.
-    if kind == "fm3":
-        from fm9.device import FM3_READ_ONLY
-        return {"error": FM3_READ_ONLY, "read_only": True}
+    # #40: the FM3 is planned for, but only with what it takes: its measured
+    # settings, block on/off, channel and scene. The planner is told so in
+    # its context (FM3_PLAN_NOTE) and validate_action refuses anything else
+    # before Review, in words.
     if kind == "axefx3":
         from devices.axefx3.adapter import READ_ONLY
         return {"error": READ_ONLY, "read_only": True}
@@ -3629,6 +3832,9 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
                 _off_anchor = current_anchor(None, profile=prof)
                 _off_ctx = rigprofile.as_state_text(prof)
                 _off_ctx += ir_context(body.prompt, _off_anchor)
+                if kind == "fm3":
+                    # #40: the plan runs on the FM3, whoever's rig it imitates
+                    _off_ctx += "\n\n" + fm3_plan_note()
                 _t_off = time.monotonic()
                 result = _plan_counting(body.prompt, _off_ctx, on_count, cancel)
                 if isinstance(result, dict):
@@ -3637,7 +3843,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
                     result["request"] = body.prompt
                     # A shared profile has no live scene: only the tuning hint applies.
                     _off_role, _off_tuning = scene_hints(None, body.prompt, result["whole_rig"])
-                    result["cab_selection"] = cab_listening_set(
+                    # #40: the FM3's cab is not read or written, so no cab row
+                    result["cab_selection"] = None if kind == "fm3" else cab_listening_set(
                         result, _off_anchor, **{k2: v for k2, v in (("role", _off_role), ("tuning", _off_tuning)) if v})
                     result["amp_source"] = plan_amp_source(result, body.prompt)
             finally:
@@ -3675,7 +3882,7 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     _dev = device_context().adapter
     if getattr(_dev, "capabilities", None) and \
             _dev.capabilities().has_named_params:
-        from devices.ir2 import planning as devplan
+        devplan = named_planning(_dev)
         return planner.plan(body.prompt, devplan.device_state(_dev),
                             devplan.param_reference(_dev),
                             system=devplan.SYSTEM, shape=devplan.SHAPE,
@@ -3684,8 +3891,12 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     with _lock:
         try:
             snap = snapshot(get_fm9())
-        except FM9NotFound:
+        except FM9NotFound as e:
             drop_fm9()
+            if kind == "fm3":
+                # #40: the remembered reading may be another device's (it is
+                # one global), so an FM3 plan needs the FM3 answering.
+                return {"error": str(e)}
             # The device is the only hardware dependency in this whole path:
             # the planner, validation and the grounding catalogs are all local.
             # So with a real reading of a preset to stand on, planning works
@@ -3701,6 +3912,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     # so it is told exactly what it has rather than being handed an
     # empty-looking state and left to assume.
     context = state_text(snap) if snap else rigprofile.as_blank_text()
+    if kind == "fm3":
+        context += "\n\n" + fm3_plan_note()
     # Tell the planner the starter template will be there. This roster has
     # existed and been tested since #47 and was never wired to anything, so on
     # an empty slot the planner saw a bare grid, emitted add_block for all
@@ -3740,7 +3953,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
             # rather than the player's raw words (brief 19.5, 26.4). #138: the
             # scene's role and the guitar's tuning ride along as soft hints.
             _role, _tuning = scene_hints(snap, body.prompt, result["whole_rig"])
-            result["cab_selection"] = cab_listening_set(
+            # #40: the FM3's cab is not read or written, so no cab row
+            result["cab_selection"] = None if device_context().kind == "fm3" else cab_listening_set(
                 result, anchor, **{k2: v for k2, v in (("role", _role), ("tuning", _tuning)) if v})
             result["amp_source"] = plan_amp_source(result, body.prompt)
             log.info("plan: %.1fs for %d action(s) via %s",
@@ -3807,7 +4021,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
         # gets confirmed, and consent to "add a block" is not consent to
         # rearrange the row.
         adds = [a for a in result.get("actions", []) if a.get("kind") == "add_block"]
-        if adds:
+        # #40: on an FM3 add_block is already refused, and its grid is not read
+        if adds and kind != "fm3":
             with _lock:
                 try:
                     fm9 = get_fm9()
@@ -3886,6 +4101,86 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
 TEMPO_RANGE = (30, 250)   # Fractal tempo limits
 
 
+#: #40: what a plan may do on an FM3. Everything else is refused before
+#: Review; the port refuses it again if it ever got that far.
+FM3_PLAN_KINDS = ("set_param", "set_bypass", "set_channel", "set_scene")
+#: Switching either of these off silences the rig; the page never offers it.
+FM3_FIXED_BLOCKS = ("INPUT", "OUTPUT")
+
+
+def fm3_plan_note() -> str:
+    """The planner's whole vocabulary on an FM3 (#40), from fm9/fm3_map.py,
+    with the FM3's own ranges (they differ from the FM9 reference: delay Time
+    runs to 16000 ms, reverb Predelay to 1000 ms)."""
+    from fm9 import fm3_map
+    lines = ["DEVICE LIMITS (Fractal FM3). This unit takes ONLY these actions; "
+             "any other kind is refused:",
+             "- set_bypass and set_channel on blocks already in the preset "
+             "(never INPUT or OUTPUT)",
+             "- set_scene 1..8",
+             "- set_param, instance 1 only, on exactly these parameters "
+             "(name: range):"]
+    for (fam, pid), m in fm3_map.PARAMS.items():
+        s = reg.spec(fam, pid, 1)
+        scale = ", log taper" if m.scale == "log10" else ""
+        lines.append(f"  {fam} {s.name} ({m.label}): {m.dmin:g}..{m.dmax:g}{scale}")
+    lines.append("No add_block, reorder, set_type, set_cab, pedal binding, rename, "
+                 "tempo or store on this unit. If the request needs one, say so "
+                 "in the summary and do what these settings can.")
+    return "\n".join(lines)
+
+
+def _fm3_validate(a: Action) -> tuple[list[str], list[str]] | None:
+    """#40: the FM3's limits, or None to carry on with the normal checks
+    (block on/off, channel, scene). A setting is range-checked on the scale
+    measured on an FM3, not the FM9 reference's."""
+    from fm9 import fm3_map
+    from fm9.device import FM3_NOT_MAPPED
+    if a.kind not in FM3_PLAN_KINDS:
+        return [f"the FM3 cannot do {a.kind} from ToneCommand yet; it takes "
+                f"its measured settings, block on/off, channel and scene"], []
+    if a.kind == "set_scene":
+        return None
+    try:
+        fam, _eid = reg.resolve_block(a.block or "", a.instance)
+    except (KeyError, ValueError) as e:
+        return [str(e)], []
+    if a.kind in ("set_bypass", "set_channel"):
+        if fam in FM3_FIXED_BLOCKS:
+            return [f"{fam} cannot be switched from ToneCommand: switching it "
+                    f"off silences the rig"], []
+        # The block has to be one the FM3 reported in this preset, so an
+        # "amp 2" the unit does not have is refused here, not on the wire.
+        held = ((_last_snapshot.get("state") or {}).get("blocks")) or []
+        if held and not any(b.get("family") == fam and b.get("instance") == a.instance
+                            for b in held):
+            return [f"{fam} {a.instance} is not in the preset loaded on the FM3"], []
+        return None
+    # Only instance 1 of each block was measured. Checked before the name is
+    # resolved: a label like "Gain" resolves to instance 1 whatever was asked.
+    if (a.instance or 1) != 1:
+        return [FM3_NOT_MAPPED.format(what=f"{a.param or 'That setting'} on "
+                                      f"{fam} {a.instance} (only the first of "
+                                      f"each block is measured)")], []
+    spec = None
+    for (f, pid), pdata in reg.params.items():
+        if f == fam and pdata.get("name") == a.param:
+            spec = reg.spec(f, pid, a.instance)
+            break
+    if spec is None and a.param:
+        spec = reg.find_param(fam, a.param, a.instance)
+    m = fm3_map.lookup(spec.family, spec.param_id, spec.instance) if spec else None
+    if m is None:
+        return [FM3_NOT_MAPPED.format(what=(spec.label or spec.name) if spec
+                                      else (a.param or "that setting"))], []
+    if a.value is None or not isinstance(a.value, (int, float)):
+        return [f"{a.param} requires a numeric value, got {a.value!r}"], []
+    if not m.dmin <= a.value <= m.dmax:
+        return [f"{spec.name} value {a.value} outside the FM3's range "
+                f"{m.dmin:g}..{m.dmax:g} {spec.unit or ''}".rstrip()], []
+    return [], []
+
+
 def validate_action(a: Action) -> tuple[list[str], list[str]]:
     """Validate an action against the parameter reference BEFORE anything is
     sent. Returns (errors, warnings). Errors block transmission of that
@@ -3893,6 +4188,10 @@ def validate_action(a: Action) -> tuple[list[str], list[str]]:
     """
     errors: list[str] = []
     warnings: list[str] = []
+    if device_context().kind == "fm3":
+        fm3 = _fm3_validate(a)
+        if fm3 is not None:
+            return fm3
     if a.kind == "set_scene":
         scene = a.value if a.value is not None else a.instance
         if not isinstance(scene, (int, float)) or not 1 <= int(scene) <= 8:
@@ -3926,6 +4225,9 @@ def validate_action(a: Action) -> tuple[list[str], list[str]]:
         elif not spec["lo"] <= float(a.value) <= spec["hi"]:
             errors.append(f"{name} takes {spec['lo']} to {spec['hi']}, "
                           f"got {a.value}")
+        elif spec.get("step") == 1 and float(a.value) != int(float(a.value)):
+            # #334: an on/off switch or a list choice takes whole numbers
+            errors.append(f"{name} takes a whole number, got {a.value}")
         return errors, warnings
     if a.kind == "store":
         from fm9.device import get_store_slots
@@ -3990,7 +4292,7 @@ def validate_action(a: Action) -> tuple[list[str], list[str]]:
             except (KeyError, ValueError) as e:
                 errors.append(f"reorder ref block: {e}")
     elif a.kind in ("bind_pedal", "unbind_pedal"):
-        spec = reg.find_param(fam, a.param or "")
+        spec = reg.find_param(fam, a.param or "", a.instance)
         if spec is None:
             for (f, pid), pdata in reg.params.items():
                 if f == fam and pdata.get("name") == a.param:
@@ -4041,7 +4343,7 @@ def validate_action(a: Action) -> tuple[list[str], list[str]]:
                 spec = reg.spec(f, pid, a.instance)
                 break
         if spec is None and a.param:
-            spec = reg.find_param(fam, a.param)
+            spec = reg.find_param(fam, a.param, a.instance)
         if spec is None:
             errors.append(f"unknown parameter {a.param!r} on block {a.block}")
         elif a.value is None or not isinstance(a.value, (int, float)):
@@ -4413,7 +4715,7 @@ def _resolve_param(fam: str, name: str, instance: int):
     for (f, pid), pdata in reg.params.items():
         if f == fam and pdata.get("name") == name:
             return reg.spec(f, pid, instance)
-    return reg.find_param(fam, name) if name else None
+    return reg.find_param(fam, name, instance) if name else None
 
 
 #: The two onboard expression pedals, as modifier source ordinals (both decoded
@@ -4732,7 +5034,7 @@ def run_action(fm9: DeviceAdapter, a: Action) -> dict:
                 spec = reg.spec(f, pid, a.instance)
                 break
         if spec is None and a.param:
-            spec = reg.find_param(fam, a.param)
+            spec = reg.find_param(fam, a.param, a.instance)
         if spec is None:
             return {"ok": False, "detail": f"unknown param {a.param} on {fam}"}
         r = fm9.set_param_display(spec, float(a.value))
@@ -4906,6 +5208,12 @@ def api_artist_pack(body: dict):
     return out
 
 
+#: #340: a .nam capture is a few hundred kilobytes; these bound a drop.
+INTAKE_MAX_FILES = 100
+INTAKE_MAX_FILE_BYTES = 16 * 1024 * 1024
+INTAKE_MAX_TOTAL_BYTES = 48 * 1024 * 1024
+
+
 @app.post("/api/captures/intake")
 def api_captures_intake(body: dict):
     """Bring your own captures (#149, the intake half): dropped .nam files
@@ -4917,6 +5225,22 @@ def api_captures_intake(body: dict):
     if not isinstance(files, list) or not files:
         return JSONResponse({"error": "drop one or more .nam files"},
                             status_code=400)
+    # #340: counted and sized before anything is decoded.
+    if len(files) > INTAKE_MAX_FILES:
+        return JSONResponse({"error": f"drop at most {INTAKE_MAX_FILES} files at a time"},
+                            status_code=413)
+    total = 0
+    for f in files:
+        encoded = (f or {}).get("data") if isinstance(f, dict) else None
+        size = len(encoded) * 3 // 4 if isinstance(encoded, str) else 0
+        total += size
+        if size > INTAKE_MAX_FILE_BYTES:
+            return JSONResponse({"error": f"{(f or {}).get('name', 'a file')} is larger than "
+                                          f"{INTAKE_MAX_FILE_BYTES // (1024 * 1024)} MB, "
+                                          f"too big to be a capture"}, status_code=413)
+    if total > INTAKE_MAX_TOTAL_BYTES:
+        return JSONResponse({"error": "those files are too large together; drop fewer at a time"},
+                            status_code=413)
     inputs = []
     for f in files:
         try:
@@ -7672,6 +7996,14 @@ def api_diagnostics_share_package(scope: str | None = None,
             "url": _report_link(pkg["title"]), "entries": pkg["entry_count"]}
 
 
+@app.get("/api/access")
+def api_access(request: Request):
+    """#340: whether this browser holds the access key, so the page can say
+    how to get it before a change is refused rather than after."""
+    granted = _has_access_key(request.scope) or not _REQUIRE_ACCESS_KEY
+    return {"granted": granted, "detail": "" if granted else _NEEDS_KEY}
+
+
 @app.post("/api/update")
 def api_update():
     """Pull, reinstall, and restart the server so the player does nothing.
@@ -8577,7 +8909,7 @@ def _set_param_spec(a: Action):
         if f == fam and pdata.get("name") == a.param:
             return reg.spec(f, pid, a.instance)
     if a.param:
-        return reg.find_param(fam, a.param)
+        return reg.find_param(fam, a.param, a.instance)
     return None
 
 
@@ -8660,6 +8992,10 @@ def _apply_for(body: ApplyBody, on_step=None):
             # FM9-shaped reads it refuses, and a scan cut short could leave
             # the scene it swept to; reloading the preset is its undo.
             fm3_writes = device_context().kind == "fm3"
+            # #334: the ToneX One keeps every change at once and has no edit
+            # buffer to snapshot; its adapter writes a backup of all twenty
+            # presets before the first change instead, and says where.
+            own_backup = device_context().kind == "tonex_one"
             # Snapshot before anything is written, so undo is always there
             # rather than something you had to remember to arm. It is silent
             # and costs about a quarter second, which is the whole reason it
@@ -8669,7 +9005,7 @@ def _apply_for(body: ApplyBody, on_step=None):
             # Only for actions that actually write. A scene change is the
             # rig's own control surface and undoing it means pressing the
             # other scene, and storing is guarded by its own confirmation.
-            if (not fm3_writes
+            if (not fm3_writes and not own_backup
                     and any(a.kind not in ("set_scene", "store") for a in body.actions)):
                 try:
                     _take("undo")
@@ -8941,7 +9277,10 @@ def _apply_for(body: ApplyBody, on_step=None):
     log.info("apply: %.1fs for %d action(s)%s", _send_s, len(body.actions),
              "".join(f"; {r['action'].get('kind', '?')} {r['seconds']:.1f}s"
                      for r in slow if r.get("action")))
-    return {"results": results, "health": health_findings,
+    # #334: where the ToneX One's pre-change backup went, once per session.
+    _bk = getattr(device_context().adapter, "backup_path", None)
+    backup = str(_bk) if _bk and device_context().kind == "tonex_one" else None
+    return {"results": results, "health": health_findings, "backup": backup,
             "timing": {"send_s": round(_send_s, 1),
                        "actions": len(body.actions),
                        "slowest": [{"kind": (r.get("action") or {}).get("kind"),
@@ -8949,8 +9288,26 @@ def _apply_for(body: ApplyBody, on_step=None):
 
 
 def main():
+    import sys as _sys
+    if "--link" in _sys.argv[1:]:
+        # #340: the opening link again, for a browser that does not have it.
+        from fm9 import access as _access
+        print(_access.link(int(_os.environ.get("TONECOMMAND_PORT", "8909") or 8909)))
+        return
     # a choice made in the UI has to survive a restart, and the planner reads
     # its configuration from the environment, so push the saved one there
+    # #340: an install still on the old derived connector password moves to
+    # a random one before anything uses it.
+    # In the background: restarting the connector can take a while, and the
+    # page must not wait on it.
+    def _migrate():
+        try:
+            moved = ai_settings.migrate_cliproxy_key()
+            if moved:
+                log.warning("connector: %s", moved)
+        except Exception as exc:                     # noqa: BLE001  logged, never fatal
+            log.warning("connector password migration failed: %s", exc)
+    threading.Thread(target=_migrate, name="connector-password", daemon=True).start()
     ai_settings.apply_to_env()
     # The bus watcher starts before the first enumeration so the process's
     # very first CoreMIDI snapshot is already backed by notifications.
@@ -8970,10 +9327,33 @@ def main():
         _version = _updates.current_version()
     except Exception:      # noqa: BLE001  a startup banner must never stop the server
         _version = "(version not read)"
-    print(f"ToneCommand {_version}: open http://127.0.0.1:{port}\n"
+    from fm9 import access as _access
+    import logging as _logging
+    # #340: the opening link carries the key; the request log never does.
+    _logging.getLogger("uvicorn.access").addFilter(_access.ScrubKeyFilter())
+    try:
+        _link = _access.link(port)
+    except OSError as exc:
+        # No writable place for the key: the page still opens and reads;
+        # changes are refused with the reason until this is fixed.
+        _link = f"http://127.0.0.1:{port}/"
+        print(f"ToneCommand could not create its access key ({exc}); "
+              f"changes from the page are refused until it can.", flush=True)
+    print(f"ToneCommand {_version}: open {_link}\n"
+          f"(that link lets this browser make changes; after the first visit "
+          f"http://127.0.0.1:{port} is enough)\n"
           f"If the page does not respond: http://127.0.0.1:{port}/report",
           flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    # #340: the browser gets the key through this link. Not after a
+    # self-update restart: that page is already open and keeps its cookie.
+    if not _os.environ.get("TONECOMMAND_NO_BROWSER"):
+        import threading as _threading
+        import webbrowser as _webbrowser
+        _threading.Timer(1.5, lambda: _webbrowser.open_new_tab(_link)).start()
+    # A stop (SIGTERM) waits at most this long for open browser connections.
+    # Without a limit, one kept-alive Chrome socket kept a stopped server
+    # alive indefinitely, still holding the ToneX One's serial port (#334).
+    uvicorn.run(app, host="127.0.0.1", port=port, timeout_graceful_shutdown=5)
 
 
 

@@ -39,6 +39,7 @@ SLACK_URL = ("https://join.slack.com/t/tonecommand/shared_invite/"
              "zt-47oosli5y-GMHa93bbD4Qf76X4s1Crfg")
 COFFEE_URL = "https://buymeacoffee.com/shieldbearer"
 SHOP_URL = "https://shop.shieldbearerusa.com"
+BAND_URL = "https://shieldbearerusa.com"
 TEE_URL = f"{SHOP_URL}/products/tonecommand-emblem-tee"
 JERSEY_URL = f"{SHOP_URL}/products/tonecommand-performance-jersey"
 TAGLINE = "OLD SOUL. NEW MACHINE. HUMANS IN COMMAND."
@@ -399,6 +400,7 @@ def page(*, title: str, description: str, body: str, path: str,
   <p class="tagline">{TAGLINE}</p>
   <p>ToneCommand {html.escape(version)}. Free, Apache-2.0. Not affiliated with or endorsed by Fractal Audio Systems. Uses a reverse-engineered protocol; may break with firmware updates. Back up your presets. Use at your own risk.</p>
   <p><a href="/install/">Install</a> · <a href="/docs/">Docs</a> · <a href="/recipes/">Recipes</a> · <a href="{SLACK_URL}" rel="noopener">Slack</a> · <a href="{REPO_URL}/issues" rel="noopener">Issues</a> · <a href="{TEE_URL}" rel="noopener">Tee</a> · <a href="{JERSEY_URL}" rel="noopener">Jersey</a> · <a href="{SHOP_URL}" rel="noopener">Shop</a> · <a href="{REPO_URL}" rel="noopener">Source on GitHub</a></p>
+  <p>Made by <a href="{BAND_URL}" rel="noopener">Shieldbearer</a>, the band behind it.</p>
 </footer>
 {mermaid_tag}
 </body>
@@ -529,12 +531,12 @@ def build_home(readme: str, release: dict) -> None:
 
     hero = f"""
 <aside class="newsbar">
-  <p><strong>New in 1.6.0</strong> The <a href="/devices/#fractal-axe-fx-iii-read-only">Fractal Axe-Fx III</a>
-  joins the arsenal: plug it in and ToneCommand reads its presets, scenes and
-  blocks (read-only for now, Mark I, Mark II and Turbo). And ToneCommand speaks
-  Dutch and German: pick a language in Settings. Thanks to
-  <a href="https://github.com/Axelman8">@Axelman8</a> for both.
-  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.0">What's new</a></p>
+  <p><strong>New in 1.6.9</strong> Security hardening from an independent review:
+  changes now need your install's own access key, AI keys go only to the
+  address they were set up for, and updates install only published releases.
+  Thanks to Craftsman on the Fractal forum.
+  <a href="https://github.com/monzta1/ToneCommand/blob/main/SECURITY.md">Security model</a> ·
+  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.9">What's new</a></p>
 </aside>
 
 <section class="hero2">

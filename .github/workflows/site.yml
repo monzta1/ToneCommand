@@ -25,6 +25,10 @@ on:
       - ".github/workflows/site.yml"
   release:
     types: [published]
+  # Daily, after tonecommand-metrics-publisher (08:10 UTC) has written the
+  # traffic numbers to the `metrics` branch, so /admin/metrics stays current.
+  schedule:
+    - cron: "40 8 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +43,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # The metrics Lambda cannot commit to main (it requires the tests
+      # check), so it writes site/metrics.json to the `metrics` branch.
+      - run: git fetch --depth 1 origin metrics && git show FETCH_HEAD:site/metrics.json > site/metrics.json || echo "no metrics branch, keeping main's copy"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

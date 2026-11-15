@@ -4,10 +4,165 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Added
+### Existing-preset workflow
 - Add a disabled-by-default existing-preset text workflow on the shared TC
   Request/Plan/Review/Confirm/Send screens, with explicit scene-scan consent,
   selected-provider scope questions and one-use bounded scalar execution.
+
+### Site
+- The /admin/metrics traffic page is current again. Its nightly numbers
+  now land on a separate `metrics` branch (main requires the tests check,
+  which had blocked every update since 2026-09-20), and the site rebuilds
+  daily to pick them up.
+- Every page's footer, and the README's credit line, now link to
+  shieldbearerusa.com, the maintainer's band site.
+
+## 1.6.9 (2026-11-26)
+
+### Security
+Fixes from an independent review of 1.6.7 (#340). Thanks to Craftsman on
+the Fractal forum for the review.
+- Every request that changes something (a write to your unit, an update, a
+  setup step, a settings change) now needs this install's access key. The
+  key is random, kept in a file only your account can read, and reaches
+  your browser once, through the link ToneCommand opens when it starts; the
+  browser keeps it, so the plain address and bookmarks work afterwards. A
+  browser without it can still look, and the page says how to get it
+  (`tonecommand --link` prints the link again). The server's request log
+  hides the key. ToneCommand now opens your browser when it starts; set
+  `TONECOMMAND_NO_BROWSER=1` to stop that.
+- SECURITY.md: what the local server trusts, where keys are kept and sent,
+  how updates are checked, and how to report a problem privately.
+- An AI service key now goes only to the address it was set up for. Before,
+  a key with no address of its own could be sent to any address chosen in
+  the settings, and a key set by hand in `.env` could reach an address
+  picked in the panel.
+- The ChatGPT connector's local password is now random, made once per
+  install and kept in a file only your account can read. It was derived
+  from the machine, so it could be worked out, and the setup page received
+  it. An install on the old password moves to a new one when ToneCommand
+  starts, and the connector restarts to read it. The password no longer
+  goes to the page at all.
+- Requests larger than 64 MB are refused before they are read, and a
+  capture drop is limited to 100 files, 16 MB each and 48 MB in all,
+  checked before anything is decoded.
+- The one-click update now installs the latest release, never unreleased
+  work on main. It moves only to an annotated release tag that is on the
+  main branch on GitHub, from a checkout whose remote is GitHub. A checkout
+  already ahead of the latest release is left as it is and says so.
+
+### Changed
+- The ToneX One's planner checks its own plans instead of borrowing the
+  IR-2's checker, so its support can later ship as a module of its own
+  (#208). A test keeps every ToneX One file free of other devices' code.
+
+## 1.6.8 (2026-11-25)
+
+### Added
+- The IK Multimedia ToneX One (#334). Plug it in over USB and ToneCommand
+  finds it, shows its twenty presets, which ones sit in slots A, B and the
+  stomp slot, the mode (dual or stomp), the cab sim, and every setting of the
+  preset playing: amp model gain, volume, presence and depth, EQ, noise gate,
+  compressor, reverb, modulation and delay. Each can be changed from the page
+  or by asking for a sound ("put the best clean amp for my overdrive pedals on
+  A and B"), and every change is read back from the pedal before it shows.
+  The page draws the pedal the way IK's editor does: dual mode's A and B and
+  stomp mode's slot as cards, each in the preset's own colour with its
+  character (CLEAN, HI-GAIN), the one playing lit; click a card to play it.
+  The One saves every change on its own, so before the first change of a
+  session ToneCommand saves a backup of all twenty presets and the pedal's
+  state, and says where. New tone models are still loaded with IK's TONEX
+  Editor; close the Editor while ToneCommand talks to the pedal. macOS and
+  Linux for now. Protocol from vit3k/tonex_controller and
+  Builty/TonexOneController (see THIRD_PARTY_NOTICES.md), checked on a real
+  One.
+- Ask for a tone on the FM3 (#40). The AI planner now plans for the FM3,
+  using only what it takes: the measured amp, reverb and delay settings (on
+  the FM3's own ranges), block on/off, channel and scene. Anything else a
+  plan asks for (a new block, an amp model, a cab, a rename, storing) shows
+  as refused at Review, saying why, and is never sent. The FM3 gets its own
+  example requests.
+- The FM3's measured settings now show as knobs on the page (#40): the amp's
+  Gain, Bass, Mid, Treble, Master, Presence, Level and Balance, and the
+  reverb's and delay's settings, read from the unit at the FM3's own places
+  on the FM3's own scales (delay Time runs to 16000 ms). Turning a knob
+  changes the setting on the unit and reads it back. Each block is read once
+  per refresh; a value lost on the link is left off rather than guessed,
+  and if the unit does not answer a read, the knobs pause for a few refreshes
+  so a lossy link cannot hold up switching or writes. No
+  type or amp model picker is offered on the FM3. A level at 0 dB now reads
+  0.0, not -0.0.
+
+### Fixed
+- Stopping ToneCommand no longer hangs while a browser tab is open. It waited
+  for every open browser connection to close; one kept-alive connection
+  kept a stopped server running, still holding the ToneX One, so the next
+  start could not open the pedal. A stop now waits at most five seconds.
+- FM3: tapping a block's chip to switch it on or off (or change its channel)
+  could look like it did nothing (#40). The FM3 confirms a switch before
+  its block list shows it, and the page read the list straight away, so the
+  chip kept its old state. The switch now waits for the unit to settle and
+  reads the block back before answering.
+- FM3: the last check before sending said "FM9" and "changes the FM9"; it
+  now names the FM3. An FM3 plan no longer shows a cab / IR row, since the
+  FM3's cab is not read or changed yet.
+- A setting named by its label in a plan or an edit ("Gain", "Mix") on a
+  second block (amp 2, delay 2) now changes that block; it used to change
+  the first one.
+
+## 1.6.7 (2026-11-22)
+
+### Firmware observation
+- Recognize one independently observed Axe-Fx III 33.02 Mark II build for
+  display only. The full reply fingerprint does not grant preset, parameter,
+  controller, NAM or storage writes, and does not identify the chassis.
+
+### Qualification components
+- Add a separate opt-in Axe-Fx III 33.02 Gain/Mid writer using the existing
+  complete-preservation review contract and a separate full-response pin.
+  Amp 1, channel A, model 0 only; not registered in the app and no broader
+  write promotion.
+
+### Added
+- `tools/fm3_settings_check.py` (#40): drives the app's own FM3 code through
+  all 19 measured settings on a real FM3, a small step each, read back and put
+  back, then reloads the preset. The hardware proof for the FM3 settings.
+- The FM3 now changes its main settings (#40): amp Level, Balance, Gain, Bass,
+  Mid, Treble, Master and Presence; reverb and delay Mix, Level and Balance;
+  reverb Time, High Cut and Predelay; delay Time and Feedback. Each was
+  measured on a real FM3 (fw 13.00), which keeps a block's settings in its own
+  order rather than the FM9's, so `fm9/fm3_map.py` addresses them the FM3's
+  way and on the scale its screen shows. Every change lands in the edit buffer
+  and is read back before it counts. Everything else stays refused at the
+  FM3's MIDI port, and asking for it says which settings the FM3 can change.
+- `tools/fm3_param_write.py`, the first FM3 settings write (#40). It sends one
+  knob write to the reverb's (or delay's) Mix, addressed by the FM3's own word
+  number from the knob maps, reads the whole block back to show which value
+  moved, puts the old value back, and reloads the preset so nothing is kept.
+  Only the block read and that one write, for that one block and setting, can
+  reach the FM3, and a value of 0 (a read on the FM9) is never sent.
+- `tools/fm3_knob_map.py`, an FM3 mapping test (#40). The FM3 answers the
+  FM9's block read but orders a block's values its own way: on the
+  tester's FM3 (fw 13.00) the amp's model and Gain sit four places earlier
+  than on the FM9 and the reverb's type and Time ten places earlier, while
+  the delay's Mix is in the same place. The player turns one knob at a
+  time on the unit; the tool reads the block before and after, shows which
+  value moved, and records the knob's name and screen value. It sends
+  only the block read, for that one block.
+- `tools/fm3_param_read.py`, a read-only FM3 test (#40): reads the amp,
+  reverb, delay and chorus settings with the FM9's block read and map, so a
+  player can compare them with the FM3's screen. Only that read, for one
+  block at a time, passes the FM3's output during the test; the preset and
+  every block's on/off and channel are checked unchanged afterwards.
+  The first run on a real FM3 (fw 13.00) heard no values for any block, so
+  the test now listens for six seconds per block and lists every message
+  the FM3 sends back (a refusal, a slow reply or nothing), and reports
+  `result: NO REPLY` instead of `READ` when no block answered. The second
+  run showed the FM3 does answer, in the Axe-Fx III's reply layout, but
+  every head and chunk reached the tester's PC a few bytes short, which
+  the old decoder dropped whole. The test now decodes each chunk as far
+  as its bytes go, reports the shortfall, and saves every byte heard to
+  `fm3_param_read_raw.txt`.
 - FM3: blocks switch on and off, and switch channel, from ToneCommand (#40).
   The block chips in the FM3 view are now buttons: tap one to switch it on
   or off, tap its channel letter to step through its channels. Both writes

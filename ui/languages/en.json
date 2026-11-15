@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "catalog_version": "1.5.16-lang.2",
-  "catalog_sha256": "1d0075e263ba670c224966f73d0183832e6bc677c8b60725f2d8e89c2872a842",
+  "catalog_sha256": "6e1c120e5b5bc290b9fa459b2b9f429363a061f96840354adf3869ad1817c17f",
   "locale": "en",
   "name": "English",
   "translations": {
@@ -382,6 +382,7 @@
     "Not connected yet. Close Axe-Edit and other TC sessions before connecting.": "Not connected yet. Close Axe-Edit and other TC sessions before connecting.",
     "Not in route": "Not in route",
     "Not previously recorded as intentional reuse.": "Not previously recorded as intentional reuse.",
+    "Not saved yet. Load the preset again to put it back.": "Not saved yet. Load the preset again to put it back.",
     "Not saved yet. UNDO puts it back.": "Not saved yet. UNDO puts it back.",
     "Nothing logged yet.": "Nothing logged yet.",
     "Now: {{v0}} | Auto Engage: {{v1}}": "Now: {{v0}} | Auto Engage: {{v1}}",
