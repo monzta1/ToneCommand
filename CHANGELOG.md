@@ -4,6 +4,14 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Site
+- The /admin/metrics traffic page is current again. Its nightly numbers
+  now land on a separate `metrics` branch (main requires the tests check,
+  which had blocked every update since 2026-09-20), and the site rebuilds
+  daily to pick them up.
+- Every page's footer, and the README's credit line, now link to
+  shieldbearerusa.com, the maintainer's band site.
+
 ## 1.6.9 (2026-11-26)
 
 ### Security

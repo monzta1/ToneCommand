@@ -492,7 +492,7 @@ rig did on stage.
 
 ToneCommand is free and always will be. If it saved you an evening of
 preset fiddling, you can [buy the maintainer a coffee](https://buymeacoffee.com/shieldbearer)
-under his stage name, Shieldbearer. Or wear the thing: the emblem is on a
+under his stage name, [Shieldbearer](https://shieldbearerusa.com). Or wear the thing: the emblem is on a
 [tee](https://shop.shieldbearerusa.com/products/tonecommand-emblem-tee) and a
 [performance jersey](https://shop.shieldbearerusa.com/products/tonecommand-performance-jersey),
 both carrying the line at the top of this page, which was written for the
