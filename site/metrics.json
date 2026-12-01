@@ -1,103 +1,19 @@
 {
-  "generatedAt": "2026-11-30T11:50:38.767Z",
+  "generatedAt": "2026-12-01T08:10:30.849Z",
   "period": {
-    "label": "November 2026 so far",
-    "start": "2026-11-01",
-    "end": "2026-11-30"
+    "label": "December 2026 so far",
+    "start": "2026-12-01",
+    "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 531,
-    "deltaPct": 20.1,
-    "comparison": "vs October 2026"
+    "sessions": 0,
+    "deltaPct": -100,
+    "comparison": "vs November 2026"
   },
-  "channels": [
-    {
-      "name": "Organic Search",
-      "sessions": 350,
-      "share": 65.9
-    },
-    {
-      "name": "Direct",
-      "sessions": 139,
-      "share": 26.2
-    },
-    {
-      "name": "Organic Social",
-      "sessions": 26,
-      "share": 4.9
-    }
-  ],
-  "geography": [
-    {
-      "name": "United States",
-      "sessions": 94,
-      "share": 19.3
-    },
-    {
-      "name": "Thailand",
-      "sessions": 70,
-      "share": 14.4
-    },
-    {
-      "name": "China",
-      "sessions": 58,
-      "share": 11.9
-    },
-    {
-      "name": "Spain",
-      "sessions": 30,
-      "share": 6.2
-    },
-    {
-      "name": "Italy",
-      "sessions": 25,
-      "share": 5.1
-    },
-    {
-      "name": "Philippines",
-      "sessions": 25,
-      "share": 5.1
-    }
-  ],
-  "cities": [
-    {
-      "name": "Bangkok, Bangkok",
-      "sessions": 22,
-      "share": 11.5
-    },
-    {
-      "name": "Kashgar Prefecture, Xinjiang",
-      "sessions": 19,
-      "share": 9.9
-    },
-    {
-      "name": "(not set)",
-      "sessions": 16,
-      "share": 8.4
-    },
-    {
-      "name": "(not set), Xinjiang",
-      "sessions": 16,
-      "share": 8.4
-    },
-    {
-      "name": "Ashburn, Virginia",
-      "sessions": 13,
-      "share": 6.8
-    },
-    {
-      "name": "Biella, Piedmont",
-      "sessions": 9,
-      "share": 4.7
-    }
-  ],
-  "events": [
-    {
-      "name": "file_download",
-      "count": 109,
-      "engagedShare": null
-    }
-  ],
+  "channels": [],
+  "geography": [],
+  "cities": [],
+  "events": [],
   "shipped": [],
   "source": "ga4-data-api",
   "note": "Numbers are aggregates only. Refreshed daily at 04:00 ET."
