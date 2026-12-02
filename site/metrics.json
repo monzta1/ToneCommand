@@ -1,19 +1,103 @@
 {
-  "generatedAt": "2026-12-01T08:10:30.849Z",
+  "generatedAt": "2026-12-02T08:10:30.292Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 0,
-    "deltaPct": -100,
+    "sessions": 20,
+    "deltaPct": -96.4,
     "comparison": "vs November 2026"
   },
-  "channels": [],
-  "geography": [],
-  "cities": [],
-  "events": [],
+  "channels": [
+    {
+      "name": "Organic Search",
+      "sessions": 13,
+      "share": 61.9
+    },
+    {
+      "name": "Direct",
+      "sessions": 6,
+      "share": 28.6
+    },
+    {
+      "name": "Organic Social",
+      "sessions": 1,
+      "share": 4.8
+    }
+  ],
+  "geography": [
+    {
+      "name": "Thailand",
+      "sessions": 4,
+      "share": 20
+    },
+    {
+      "name": "Italy",
+      "sessions": 3,
+      "share": 15
+    },
+    {
+      "name": "Argentina",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Canada",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "China",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Colombia",
+      "sessions": 1,
+      "share": 5
+    }
+  ],
+  "cities": [
+    {
+      "name": "Biella, Piedmont",
+      "sessions": 3,
+      "share": 15
+    },
+    {
+      "name": "Unknown, Nakhon Si Thammarat",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Unknown, Tula Oblast",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Birmingham, Alabama",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Bucharest, Bucharest",
+      "sessions": 1,
+      "share": 5
+    },
+    {
+      "name": "Hong Kong",
+      "sessions": 1,
+      "share": 5
+    }
+  ],
+  "events": [
+    {
+      "name": "file_download",
+      "count": 4,
+      "engagedShare": null
+    }
+  ],
   "shipped": [],
   "source": "ga4-data-api",
   "note": "Numbers are aggregates only. Refreshed daily at 04:00 ET."
