@@ -4,6 +4,13 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### CLI model argument validation
+- Refuse shell metacharacters, option-like names, non-ASCII text and oversized
+  Claude/Grok CLI model names before saving or starting a subprocess. Optional
+  blank models and API-based model selection keep their existing behavior.
+- This closes the model-argument part of #306 only; tool isolation and process
+  lifetime qualification remain separate work and are not claimed here.
+
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
   now land on a separate `metrics` branch (main requires the tests check,
