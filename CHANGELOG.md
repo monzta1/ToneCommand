@@ -4,6 +4,11 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Axe-Fx III NAM inventory contract
+- Add pure complete-inventory and explicit-destination validation. First-free
+  suggestions never select or reserve a slot; occupied choices require a
+  separate acknowledgement. No scanner, memory writer or account workflow.
+
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
   now land on a separate `metrics` branch (main requires the tests check,
