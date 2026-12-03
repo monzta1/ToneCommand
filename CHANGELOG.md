@@ -4,6 +4,11 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Axe-Fx III effect metadata
+- Add provenance-labelled model names for Drive, Compressor and Graphic EQ.
+  This read-only component does not enable selectors, parameters, a planner,
+  firmware compatibility or any hardware capabilities.
+
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
   now land on a separate `metrics` branch (main requires the tests check,
