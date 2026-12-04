@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-03T08:10:29.893Z",
+  "generatedAt": "2026-12-04T08:10:30.106Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 40,
-    "deltaPct": -92.8,
+    "sessions": 62,
+    "deltaPct": -88.8,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 24,
-      "share": 60
+      "sessions": 41,
+      "share": 66.1
     },
     {
       "name": "Direct",
-      "sessions": 14,
-      "share": 35
+      "sessions": 19,
+      "share": 30.6
     },
     {
       "name": "AI Assistant",
       "sessions": 1,
-      "share": 2.5
+      "share": 1.6
     }
   ],
   "geography": [
     {
-      "name": "United States",
-      "sessions": 6,
-      "share": 15
-    },
-    {
       "name": "Argentina",
-      "sessions": 5,
-      "share": 12.5
+      "sessions": 9,
+      "share": 14.5
     },
     {
       "name": "Thailand",
-      "sessions": 5,
-      "share": 12.5
+      "sessions": 6,
+      "share": 9.7
+    },
+    {
+      "name": "United States",
+      "sessions": 6,
+      "share": 9.7
     },
     {
       "name": "Italy",
-      "sessions": 4,
-      "share": 10
-    },
-    {
-      "name": "China",
-      "sessions": 3,
-      "share": 7.5
+      "sessions": 5,
+      "share": 8.1
     },
     {
       "name": "Colombia",
-      "sessions": 3,
-      "share": 7.5
+      "sessions": 4,
+      "share": 6.5
+    },
+    {
+      "name": "Indonesia",
+      "sessions": 4,
+      "share": 6.5
     }
   ],
   "cities": [
     {
       "name": "Biella, Piedmont",
-      "sessions": 4,
-      "share": 14.3
+      "sessions": 5,
+      "share": 15.6
     },
     {
-      "name": "Unknown, Colorado",
-      "sessions": 1,
-      "share": 3.6
+      "name": "Pereira, Risaralda",
+      "sessions": 2,
+      "share": 6.3
     },
     {
-      "name": "Unknown, Pennsylvania",
-      "sessions": 1,
-      "share": 3.6
+      "name": "Pinto, Community of Madrid",
+      "sessions": 2,
+      "share": 6.3
     },
     {
-      "name": "(not set), Nakhon Si Thammarat",
-      "sessions": 1,
-      "share": 3.6
+      "name": "Tortuguitas, Buenos Aires Province",
+      "sessions": 2,
+      "share": 6.3
     },
     {
-      "name": "(not set), Tula Oblast",
+      "name": "Unknown",
       "sessions": 1,
-      "share": 3.6
+      "share": 3.1
     },
     {
-      "name": "Birmingham, Alabama",
+      "name": "Unknown, England",
       "sessions": 1,
-      "share": 3.6
+      "share": 3.1
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 6,
+      "count": 9,
       "engagedShare": null
     }
   ],
