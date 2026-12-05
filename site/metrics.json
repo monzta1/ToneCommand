@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-04T08:10:30.106Z",
+  "generatedAt": "2026-12-05T08:10:30.230Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 62,
-    "deltaPct": -88.8,
+    "sessions": 83,
+    "deltaPct": -85,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 41,
-      "share": 66.1
+      "sessions": 57,
+      "share": 67.9
     },
     {
       "name": "Direct",
-      "sessions": 19,
-      "share": 30.6
+      "sessions": 22,
+      "share": 26.2
     },
     {
       "name": "AI Assistant",
-      "sessions": 1,
-      "share": 1.6
+      "sessions": 3,
+      "share": 3.6
     }
   ],
   "geography": [
     {
       "name": "Argentina",
-      "sessions": 9,
-      "share": 14.5
+      "sessions": 12,
+      "share": 14.8
     },
     {
       "name": "Thailand",
-      "sessions": 6,
-      "share": 9.7
+      "sessions": 9,
+      "share": 11.1
+    },
+    {
+      "name": "Italy",
+      "sessions": 7,
+      "share": 8.6
     },
     {
       "name": "United States",
       "sessions": 6,
-      "share": 9.7
+      "share": 7.4
     },
     {
-      "name": "Italy",
+      "name": "Philippines",
       "sessions": 5,
-      "share": 8.1
+      "share": 6.2
     },
     {
-      "name": "Colombia",
-      "sessions": 4,
-      "share": 6.5
-    },
-    {
-      "name": "Indonesia",
-      "sessions": 4,
-      "share": 6.5
+      "name": "Spain",
+      "sessions": 5,
+      "share": 6.2
     }
   ],
   "cities": [
     {
       "name": "Biella, Piedmont",
       "sessions": 5,
-      "share": 15.6
+      "share": 13.5
+    },
+    {
+      "name": "Makati City, Metro Manila",
+      "sessions": 3,
+      "share": 8.1
+    },
+    {
+      "name": "Unknown, Chiang Mai",
+      "sessions": 2,
+      "share": 5.4
+    },
+    {
+      "name": "Buenos Aires, Buenos Aires",
+      "sessions": 2,
+      "share": 5.4
     },
     {
       "name": "Pereira, Risaralda",
       "sessions": 2,
-      "share": 6.3
+      "share": 5.4
     },
     {
       "name": "Pinto, Community of Madrid",
       "sessions": 2,
-      "share": 6.3
-    },
-    {
-      "name": "Tortuguitas, Buenos Aires Province",
-      "sessions": 2,
-      "share": 6.3
-    },
-    {
-      "name": "Unknown",
-      "sessions": 1,
-      "share": 3.1
-    },
-    {
-      "name": "Unknown, England",
-      "sessions": 1,
-      "share": 3.1
+      "share": 5.4
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 9,
+      "count": 18,
       "engagedShare": null
     }
   ],
