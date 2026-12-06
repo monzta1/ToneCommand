@@ -13,6 +13,15 @@ still parsed normally; its resulting model name must pass the same validator.
 Blank Claude models retain the default, blank Grok models omit its model flag.
 API-based model IDs and provider selection are unchanged.
 
+At runtime, invalid Claude/Grok configuration raises the shared
+`BackendFailure` with class `bad_config`. Blocking planning records that cause
+and tries the next configured candidate. Both streaming entry points return to
+the same chain instead of leaking a raw validation exception. A pinned backend
+still stays pinned; this does not select another provider for the user.
+The source reader converts the same failure into a readable `SourceError`
+before process creation. Saving invalid settings still raises `ValueError`
+without changing the file or environment.
+
 This does not close #306 in full. Model validation is not a CLI sandbox,
 tool restriction, prompt-transport qualification or process-tree proof.
 The [Claude CLI reference](https://code.claude.com/docs/en/cli-reference)

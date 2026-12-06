@@ -589,8 +589,11 @@ def _ask(prompt: str, cancel=None, cwd=None, image=None) -> str:
             "or configure one in AI settings.")
     # #211: the prompt goes on stdin, never the command line, which Windows
     # caps at 32,767 characters (see planner._plan_via_cli)
-    argv = [cli, "-p", "--output-format", "json",
-            "--model", planner.cli_model()]
+    try:
+        model = planner.cli_model()
+    except planner.BackendFailure as exc:
+        raise SourceError(f"the reader could not start: {exc}") from exc
+    argv = [cli, "-p", "--output-format", "json", "--model", model]
     if image:
         argv += ["--restricted", "--tools", "Read", "--strict-mcp-config",
                  "--allowedTools", f"Read(./{image})"]

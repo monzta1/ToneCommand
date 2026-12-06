@@ -272,6 +272,7 @@ BACKENDS = ("openai", "cli", "grok", "api")
 
 FAILURE_CLASSES = (
     "unavailable",         # not configured, or its binary is missing
+    "bad_config",          # configured model cannot be used safely
     "transport",           # could not be reached at all
     "timeout",
     "http_status",         # reached it; it refused
@@ -465,11 +466,17 @@ def validate_cli_model(model: str) -> str:
     return model
 
 
-def _cli_model_setting(name: str, default: str = "") -> str:
+def _cli_model_setting(name: str, default: str = "", *, backend: str = "cli") -> str:
     # Environment values are already data, not dotenv source syntax. In
     # particular, do not silently strip malformed whitespace or quotes there.
     raw = os.environ[name] if name in os.environ else _env_file(name)
-    return validate_cli_model(raw) or default
+    try:
+        return validate_cli_model(raw) or default
+    except ValueError as exc:
+        # Process-start checks use the shared failure contract, so streaming
+        # and blocking callers can both fall through to configured candidates.
+        # Settings validation itself deliberately remains a ValueError.
+        raise BackendFailure(backend, "bad_config", str(exc)) from exc
 
 
 def api_model() -> str:
@@ -1067,7 +1074,7 @@ def _plan_via_grok_cli(prompt: str, device_state: str,
     grok = find_grok_cli()
     if not grok:
         raise BackendFailure("grok", "unavailable", "grok binary not found")
-    model = _cli_model_setting("GROK_CLI_MODEL")
+    model = _cli_model_setting("GROK_CLI_MODEL", backend="grok")
     args = [grok,
             "-p", _full_prompt(prompt, device_state, param_reference, system, shape),
             "--json-schema", json.dumps(schema or PLAN_SCHEMA),  # implies json
