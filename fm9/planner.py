@@ -272,6 +272,7 @@ BACKENDS = ("openai", "cli", "grok", "api")
 
 FAILURE_CLASSES = (
     "unavailable",         # not configured, or its binary is missing
+    "bad_config",          # configured model cannot be used safely
     "transport",           # could not be reached at all
     "timeout",
     "http_status",         # reached it; it refused
@@ -447,7 +448,35 @@ def cli_model() -> str:
     """Model for the Claude CLI backend. The CLI takes --model, so this is
     configurable rather than fixed; read per call so a change does not wait
     for a restart."""
-    return _env("CLAUDE_CLI_MODEL", CLI_MODEL)
+    return _cli_model_setting("CLAUDE_CLI_MODEL", CLI_MODEL)
+
+
+def validate_cli_model(model: str) -> str:
+    """A model is data, never cmd.exe syntax or another CLI option.
+
+    Empty remains the optional-model choice. Do not normalize whitespace or
+    stringify non-strings: saved values and environment overrides must pass
+    the same rule immediately before a CLI is started. API model IDs do not
+    pass through this command-line boundary.
+    """
+    if (type(model) is not str or len(model) > 128
+            or model and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]*', model) is None):
+        raise ValueError('CLI model must be empty or 1-128 ASCII letters/digits '
+                         'and . _ : / -, starting with a letter or digit')
+    return model
+
+
+def _cli_model_setting(name: str, default: str = "", *, backend: str = "cli") -> str:
+    # Environment values are already data, not dotenv source syntax. In
+    # particular, do not silently strip malformed whitespace or quotes there.
+    raw = os.environ[name] if name in os.environ else _env_file(name)
+    try:
+        return validate_cli_model(raw) or default
+    except ValueError as exc:
+        # Process-start checks use the shared failure contract, so streaming
+        # and blocking callers can both fall through to configured candidates.
+        # Settings validation itself deliberately remains a ValueError.
+        raise BackendFailure(backend, "bad_config", str(exc)) from exc
 
 
 def api_model() -> str:
@@ -1045,7 +1074,7 @@ def _plan_via_grok_cli(prompt: str, device_state: str,
     grok = find_grok_cli()
     if not grok:
         raise BackendFailure("grok", "unavailable", "grok binary not found")
-    model = _env("GROK_CLI_MODEL")
+    model = _cli_model_setting("GROK_CLI_MODEL", backend="grok")
     args = [grok,
             "-p", _full_prompt(prompt, device_state, param_reference, system, shape),
             "--json-schema", json.dumps(schema or PLAN_SCHEMA),  # implies json
