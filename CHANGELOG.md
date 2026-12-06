@@ -4,7 +4,7 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Axe-Fx III NAM inventory contract
+### Added
 - Add pure complete-inventory and explicit-destination validation. First-free
   suggestions never select or reserve a slot; occupied choices require a
   separate acknowledgement. No scanner, memory writer or account workflow.
