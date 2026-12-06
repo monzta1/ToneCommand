@@ -4,7 +4,7 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Axe-Fx III effect metadata
+### Added
 - Add provenance-labelled model names for Drive, Compressor and Graphic EQ.
   This read-only component does not enable selectors, parameters, a planner,
   firmware compatibility or any hardware capabilities.
