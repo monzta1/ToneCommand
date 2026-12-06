@@ -19,5 +19,8 @@ claimed. MK1 requires separate qualification and is refused by this experiment.
 
 Software and exact-source native/browser acceptance are separate evidence.
 The previous broad-fork eight-scene test is not a hardware test of this branch.
-Keep this contribution a draft until its own real browser and unit run is
-recorded. It has no dependency on PR304 or the withdrawn Codex contribution.
+Its own real browser and unit run is now recorded in the
+[native acceptance report](AFX3-3302-REVIEWED-UI-HARDWARE.md), including exact
+source, device, before/after values and independent preservation/restoration
+checks. Keep this contribution a draft for maintainer review. It has no
+dependency on PR304 or the withdrawn Codex contribution.

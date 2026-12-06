@@ -4,7 +4,7 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Axe-Fx III 33.02 reviewed interface
+### Added
 - Connect the separately accepted exact 33.02 Gain/Mid writer to the existing
   one-use review/confirm/send bridge behind its own explicit experiment flag.
   Default connections and all unrelated writes remain read-only.
