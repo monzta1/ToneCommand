@@ -4,6 +4,11 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Added
+- Connect the separately accepted exact 33.02 Gain/Mid writer to the existing
+  one-use review/confirm/send bridge behind its own explicit experiment flag.
+  Default connections and all unrelated writes remain read-only.
+
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
   now land on a separate `metrics` branch (main requires the tests check,
