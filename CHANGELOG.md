@@ -4,7 +4,7 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Axe-Fx III controller intent contract
+### Added
 - Extract per-effect source/Auto Engage choice validation without device writes
   or UI wiring. Unchosen new bindings require clarification; existing bindings
   can be preserved but one effect's choice cannot authorize another effect.
