@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-05T08:10:30.230Z",
+  "generatedAt": "2026-12-06T08:10:30.007Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 83,
-    "deltaPct": -85,
+    "sessions": 118,
+    "deltaPct": -78.6,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 57,
-      "share": 67.9
+      "sessions": 69,
+      "share": 58
     },
     {
       "name": "Direct",
-      "sessions": 22,
-      "share": 26.2
+      "sessions": 45,
+      "share": 37.8
     },
     {
       "name": "AI Assistant",
       "sessions": 3,
-      "share": 3.6
+      "share": 2.5
     }
   ],
   "geography": [
     {
+      "name": "United States",
+      "sessions": 18,
+      "share": 15.4
+    },
+    {
       "name": "Argentina",
-      "sessions": 12,
-      "share": 14.8
+      "sessions": 16,
+      "share": 13.7
     },
     {
       "name": "Thailand",
-      "sessions": 9,
-      "share": 11.1
+      "sessions": 11,
+      "share": 9.4
     },
     {
       "name": "Italy",
-      "sessions": 7,
-      "share": 8.6
+      "sessions": 8,
+      "share": 6.8
     },
     {
-      "name": "United States",
-      "sessions": 6,
-      "share": 7.4
+      "name": "United Kingdom",
+      "sessions": 8,
+      "share": 6.8
     },
     {
       "name": "Philippines",
-      "sessions": 5,
-      "share": 6.2
-    },
-    {
-      "name": "Spain",
-      "sessions": 5,
-      "share": 6.2
+      "sessions": 6,
+      "share": 5.1
     }
   ],
   "cities": [
     {
       "name": "Biella, Piedmont",
       "sessions": 5,
-      "share": 13.5
+      "share": 11.6
+    },
+    {
+      "name": "Kuala Lumpur, Federal Territory of Kuala Lumpur",
+      "sessions": 3,
+      "share": 7
     },
     {
       "name": "Makati City, Metro Manila",
       "sessions": 3,
-      "share": 8.1
+      "share": 7
     },
     {
-      "name": "Unknown, Chiang Mai",
+      "name": "(not set), Chiang Mai",
       "sessions": 2,
-      "share": 5.4
+      "share": 4.7
     },
     {
       "name": "Buenos Aires, Buenos Aires",
       "sessions": 2,
-      "share": 5.4
+      "share": 4.7
     },
     {
-      "name": "Pereira, Risaralda",
+      "name": "Hong Kong",
       "sessions": 2,
-      "share": 5.4
-    },
-    {
-      "name": "Pinto, Community of Madrid",
-      "sessions": 2,
-      "share": 5.4
+      "share": 4.7
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 18,
+      "count": 21,
       "engagedShare": null
     }
   ],
