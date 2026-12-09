@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-08T08:10:29.945Z",
+  "generatedAt": "2026-12-09T08:10:30.061Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 198,
-    "deltaPct": -64.1,
+    "sessions": 210,
+    "deltaPct": -62,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 110,
-      "share": 54.5
+      "sessions": 119,
+      "share": 56.7
     },
     {
       "name": "Direct",
-      "sessions": 83,
-      "share": 41.1
+      "sessions": 85,
+      "share": 40.5
     },
     {
-      "name": "Unassigned",
-      "sessions": 4,
-      "share": 2
+      "name": "AI Assistant",
+      "sessions": 3,
+      "share": 1.4
     }
   ],
   "geography": [
     {
       "name": "United States",
-      "sessions": 30,
-      "share": 16.1
+      "sessions": 32,
+      "share": 16.2
     },
     {
       "name": "Argentina",
       "sessions": 20,
-      "share": 10.8
+      "share": 10.1
     },
     {
       "name": "United Kingdom",
-      "sessions": 17,
+      "sessions": 18,
       "share": 9.1
     },
     {
       "name": "Thailand",
-      "sessions": 12,
-      "share": 6.5
+      "sessions": 16,
+      "share": 8.1
     },
     {
       "name": "China",
-      "sessions": 11,
-      "share": 5.9
+      "sessions": 12,
+      "share": 6.1
     },
     {
       "name": "Italy",
       "sessions": 10,
-      "share": 5.4
+      "share": 5.1
     }
   ],
   "cities": [
     {
       "name": "Singapore",
-      "sessions": 6,
-      "share": 8.5
+      "sessions": 9,
+      "share": 12.2
+    },
+    {
+      "name": "(not set)",
+      "sessions": 5,
+      "share": 6.8
     },
     {
       "name": "Biella, Piedmont",
       "sessions": 5,
-      "share": 7
-    },
-    {
-      "name": "(not set)",
-      "sessions": 4,
-      "share": 5.6
+      "share": 6.8
     },
     {
       "name": "Bristol, Virginia",
       "sessions": 4,
-      "share": 5.6
+      "share": 5.4
     },
     {
       "name": "Los Angeles, California",
       "sessions": 4,
-      "share": 5.6
+      "share": 5.4
     },
     {
       "name": "Buenos Aires, Buenos Aires",
       "sessions": 3,
-      "share": 4.2
+      "share": 4.1
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 32,
+      "count": 37,
       "engagedShare": null
     }
   ],
