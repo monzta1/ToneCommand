@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-09T08:10:30.061Z",
+  "generatedAt": "2026-12-10T08:10:29.753Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 210,
-    "deltaPct": -62,
+    "sessions": 235,
+    "deltaPct": -57.4,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 119,
-      "share": 56.7
+      "sessions": 135,
+      "share": 57.2
     },
     {
       "name": "Direct",
-      "sessions": 85,
-      "share": 40.5
+      "sessions": 92,
+      "share": 39
     },
     {
       "name": "AI Assistant",
-      "sessions": 3,
-      "share": 1.4
+      "sessions": 4,
+      "share": 1.7
     }
   ],
   "geography": [
     {
       "name": "United States",
-      "sessions": 32,
-      "share": 16.2
+      "sessions": 37,
+      "share": 16.9
     },
     {
       "name": "Argentina",
       "sessions": 20,
-      "share": 10.1
+      "share": 9.1
     },
     {
       "name": "United Kingdom",
-      "sessions": 18,
+      "sessions": 20,
       "share": 9.1
     },
     {
       "name": "Thailand",
-      "sessions": 16,
-      "share": 8.1
+      "sessions": 18,
+      "share": 8.2
     },
     {
       "name": "China",
       "sessions": 12,
-      "share": 6.1
+      "share": 5.5
     },
     {
       "name": "Italy",
-      "sessions": 10,
-      "share": 5.1
+      "sessions": 11,
+      "share": 5
     }
   ],
   "cities": [
     {
       "name": "Singapore",
       "sessions": 9,
-      "share": 12.2
+      "share": 11.5
     },
     {
       "name": "(not set)",
-      "sessions": 5,
-      "share": 6.8
+      "sessions": 6,
+      "share": 7.7
     },
     {
       "name": "Biella, Piedmont",
-      "sessions": 5,
-      "share": 6.8
+      "sessions": 6,
+      "share": 7.7
     },
     {
       "name": "Bristol, Virginia",
       "sessions": 4,
-      "share": 5.4
+      "share": 5.1
     },
     {
       "name": "Los Angeles, California",
       "sessions": 4,
-      "share": 5.4
+      "share": 5.1
     },
     {
       "name": "Buenos Aires, Buenos Aires",
       "sessions": 3,
-      "share": 4.1
+      "share": 3.8
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 37,
+      "count": 41,
       "engagedShare": null
     }
   ],
