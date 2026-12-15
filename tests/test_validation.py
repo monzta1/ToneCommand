@@ -8,6 +8,7 @@ import pytest
 
 import server
 from server import Action, validate_action
+from fm9.adapter import protocol_members
 
 CASES = [
     ("in-range", dict(kind="set_param", block="amp", param="DISTORT_DRIVE", value=6.5), 0, 0),
@@ -83,7 +84,7 @@ def test_fm9_satisfies_the_device_adapter_contract():
     from fm9.device import FM9
     from fm9.registry import Registry
     from fm9.sim import SimFM9
-    assert set(contract_members()) == set(DeviceAdapter.__protocol_attrs__)
+    assert set(contract_members()) == set(protocol_members(DeviceAdapter))
     assert conformance(FM9) == []
     # SimFM9 is a FACTORY returning a real FM9 on simulated ports, so this
     # asserts the same class by a second route rather than a second
@@ -118,7 +119,7 @@ def test_conformance_catches_a_wrong_signature_not_just_a_missing_name():
 
     class Wrong:
         pass
-    for name in DeviceAdapter.__protocol_attrs__:
+    for name in protocol_members(DeviceAdapter):
         setattr(Wrong, name, getattr(FM9, name))
     assert conformance(Wrong) == [], "the copy should conform"
 
@@ -140,7 +141,7 @@ def test_a_renamed_contract_argument_is_a_conformance_failure():
 
     class Renamed:
         pass
-    for name in DeviceAdapter.__protocol_attrs__:
+    for name in protocol_members(DeviceAdapter):
         setattr(Renamed, name, getattr(FM9, name))
     Renamed.select_preset = lambda self, number: None      # the old contract name
     assert any("select_preset" in p for p in conformance(Renamed))
@@ -155,7 +156,7 @@ def test_an_extra_optional_argument_is_allowed():
 
     class Wide:
         pass
-    for name in DeviceAdapter.__protocol_attrs__:
+    for name in protocol_members(DeviceAdapter):
         setattr(Wide, name, getattr(FM9, name))
     Wide.set_scene = lambda self, scene_1based, settle=0.2: None
     assert conformance(Wide) == []

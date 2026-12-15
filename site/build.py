@@ -352,11 +352,15 @@ GA4_SNIPPET = ("" if not GA4_ID else
                f'gtag("js",new Date());gtag("config","{GA4_ID}",{{"anonymize_ip":true}});</script>')
 
 
+#: Inside an f-string expression a backslash is a SyntaxError before Python 3.12.
+CURRENT = ' aria-current="page"'
+
+
 def page(*, title: str, description: str, body: str, path: str,
          version: str, mermaid: bool = False, wide: bool = False) -> str:
     full_title = "ToneCommand" if path == "/" else f"{title} | ToneCommand"
     nav = "".join(
-        f'<a href="{href}"{" aria-current=\"page\"" if _active(path, href) else ""}>{label}</a>'
+        f'<a href="{href}"{CURRENT if _active(path, href) else ""}>{label}</a>'
         for href, label in NAV
     )
     mermaid_tag = (
