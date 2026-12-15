@@ -49,6 +49,7 @@ from fm9.safety import BrickGuardRefusal                         # noqa: E402
 from fm9.sim import SimFM9                                       # noqa: E402
 from sentinel_device import (DECLINE_ALL, GATED_METHODS,         # noqa: E402
                              SentinelDevice)
+from fm9.adapter import protocol_members                         # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVER = ROOT / "server.py"
@@ -57,7 +58,7 @@ AUDIT = ROOT / "tests" / "data" / "broad_except_audit.json"
 # --- the gate matrix, read off the contract rather than typed in ----------
 
 GATE_LABELS = [label for label, _gate, _proto in CAPABILITY_PROTOCOLS]
-GATE_MATRIX = {label: sorted(proto.__protocol_attrs__)
+GATE_MATRIX = {label: sorted(protocol_members(proto))
                for label, _gate, proto in CAPABILITY_PROTOCOLS}
 
 #: The gates a decline-everything run can be refused on. TopologySelection
