@@ -27,6 +27,8 @@ Notable changes to ToneCommand. Dates are UTC.
 - Connect the separately accepted exact 33.02 Gain/Mid writer to the existing
   one-use review/confirm/send bridge behind its own explicit experiment flag.
   Default connections and all unrelated writes remain read-only.
+- Record the measured Axe-Fx III settings vocabulary and fixture conditions
+  for shared planning and preservation. This data-only table enables no writes.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
