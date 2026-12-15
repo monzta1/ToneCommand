@@ -2928,6 +2928,12 @@ def api_state():
             snap["device"] = device
             # #212: the page offers no sound-changing control for this device.
             snap["read_only"] = device_context().kind in ("fm3", "axefx3")
+            if device_context().kind == 'axefx3':
+                from devices.axefx3.settings_writer import SettingsWriter
+                if type(adapter) is SettingsWriter:
+                    snap['ai_current_sound'] = True
+                    snap['read_only_reason'] = ('Manual controls stay read-only. Use the request field for one '
+                        'measured current-sound adjustment through Review/Confirm/Send. No Store.')
             # #40: on the FM3, block bypass and channel are proven writes, so
             # the page offers those two (and only those) on its block chips.
             snap["block_switching"] = device_context().kind == "fm3"
@@ -3804,6 +3810,18 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     # its context (FM3_PLAN_NOTE) and validate_action refuses anything else
     # before Review, in words.
     if kind == "axefx3":
+        from devices.axefx3.settings_writer import SettingsWriter
+        if type(device_context().adapter) is SettingsWriter:
+            from devices.axefx3.settings_planning import plan_for as iii_plan_for
+            import sys as _iii_sys
+            try:
+                return iii_plan_for(_iii_sys.modules[__name__], body, cancel, on_status)
+            except CapabilityDeclined:
+                raise
+            except (ReadOnly, ValueError, FM9NotFound) as exc:
+                return {"error": str(exc), "read_only": True}
+            except (RuntimeError, OSError) as exc:
+                return {"error": str(exc)}
         from devices.axefx3.adapter import READ_ONLY
         return {"error": READ_ONLY, "read_only": True}
     # #84: a new plan reads the rig as it is; an audition still hanging in
@@ -8339,6 +8357,13 @@ def _chat_context() -> str:
     """
     if _profile["loaded"]:
         return rigprofile.as_state_text(_profile["loaded"])
+    if device_context().kind == 'axefx3':
+        from devices.axefx3.settings_writer import SettingsWriter
+        if type(device_context().adapter) is SettingsWriter:
+            from devices.axefx3 import settings_planning as iii_planning
+            with _lock:
+                context = iii_planning.inspect(device_context().adapter)
+            return iii_planning.SYSTEM + '\n' + iii_planning.plan_note(context)
     with _lock:
         try:
             snap = snapshot(get_fm9())

@@ -5,6 +5,11 @@ What this program is shaped like, why, and what is wrong with it. Written
 
 ## The one-sentence version
 
+The opt-in Axe-Fx III current-sound planner uses its measured settings table
+and preserving writer through the existing reviewed-edit stages. The first
+caller admits one scalar change; generic execution stays read-only. This
+slice measures server.py at 9,429 lines; native acceptance remains separate.
+
 A local FastAPI server owns the only connection to the FM9 and exposes it over
 HTTP; a single-page browser UI drives it; an LLM turns sentences into proposed
 parameter changes that a human confirms before anything is transmitted.

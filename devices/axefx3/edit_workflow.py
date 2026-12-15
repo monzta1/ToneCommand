@@ -16,6 +16,11 @@ from .beta5_amp_writer import Beta5AmpWriter
 from .release3302_amp_writer import Release3302AmpWriter
 from .name_edits import NameEdit
 from .name_writer import NameWriter
+from .settings_writer import SettingEdit, SettingsWriter
+
+
+def _expires(review):
+    return review.expires if type(review.edit) is SettingEdit else review._expires
 
 FIELDS = dict(kind=None, block=None, instance=1, param=None, value=None,
               bypassed=None, type_name=None, position=None, ref=None,
@@ -103,7 +108,7 @@ class EditWorkflow:
 
     def _context(self, writer, preset, scene):
         if (self._gig_locked() is not False or self._selected() is not writer
-                or type(writer) not in (NameWriter, AmpWriter, Beta5AmpWriter, Release3302AmpWriter)
+                or type(writer) not in (NameWriter, AmpWriter, Beta5AmpWriter, Release3302AmpWriter, SettingsWriter)
                 or writer._closed or writer._uncertain or writer.chassis != 'mk2'):
             raise ReadOnly('Selected measured writer, Gig Lock off and a certain open connection required')
         if type(scene) is not int or scene not in range(1, 9):
@@ -123,27 +128,37 @@ class EditWorkflow:
                     stored=False, undo_available=False,
                     warning='Edit buffer only. No automatic undo or physical limiter; other scenes may share the edited channel.')
 
-    def prepare(self, actions, *, expected_preset, expected_scene, whole_rig=False):
+    def prepare(self, actions, *, expected_preset, expected_scene, whole_rig=False,
+                expected_writer=None, expected_observation=None):
         with self._host_lock, self._lock:
             self._pending = None  # A replacement, even refused, disarms the old plan.
             if whole_rig is not False:
                 raise ValueError('Whole-rig builds are outside this prepared bridge')
-            action, edit = proposal(actions, expected_preset)
             writer = self._selected()
-            needed = AmpWriter if type(edit) is AmpEdit else NameWriter
-            accepted = (AmpWriter, Beta5AmpWriter, Release3302AmpWriter) if needed is AmpWriter else (NameWriter,)
+            if expected_writer is not None and writer is not expected_writer:
+                raise ReadOnly('The selected connection changed during planning')
+            if type(writer) is SettingsWriter:
+                from .settings_planning import proposal as measured_proposal
+                action, edit = measured_proposal(actions, expected_preset)
+            else:
+                action, edit = proposal(actions, expected_preset)
+            needed = SettingsWriter if type(edit) is SettingEdit else AmpWriter if type(edit) is AmpEdit else NameWriter
+            accepted = (AmpWriter, Beta5AmpWriter, Release3302AmpWriter) if needed is AmpWriter else (needed,)
             if type(writer) not in accepted:
                 raise ReadOnly('Explicit matching writer injection required; no fallback or second connection')
             self._context(writer, expected_preset, expected_scene)
-            method = writer.review_amp if needed is AmpWriter else writer.review_name
+            method = writer.review_setting if needed is SettingsWriter else writer.review_amp if needed is AmpWriter else writer.review_name
             review = method(edit)  # Reads only. The opaque native review stays server-side.
+            if expected_observation is not None:
+                if type(writer) is not SettingsWriter or json.loads(review.baseline)['state'] != expected_observation:
+                    raise ReadOnly('The current sound changed since the AI observation')
             self._context(writer, expected_preset, expected_scene)
             digest = self._fingerprint([action])
             if type(digest) is not str or not digest.isascii() or not 1 <= len(digest) <= 128:
                 raise ValueError('A bounded app plan fingerprint is required')
             pending = _Pending(writer, edit, review, secrets.token_urlsafe(32), digest,
                                self._canonical(action), expected_preset, expected_scene)
-            if self._clock() >= review._expires:
+            if self._clock() >= _expires(review):
                 raise ReadOnly('Native review expired during preparation')
             result = self._view(pending)
             self._pending = pending
@@ -157,13 +172,17 @@ class EditWorkflow:
                 or not secrets.compare_digest(plan_digest, pending.digest)
                 or whole_rig is not False or type(expected_preset) is not int
                 or expected_preset != pending.preset or type(expected_scene) is not int
-                or expected_scene != pending.scene or self._clock() >= pending.review._expires):
+                or expected_scene != pending.scene or self._clock() >= _expires(pending.review)):
             raise ReadOnly('Missing, changed, out-of-order, expired or consumed review')
-        action, _ = proposal(actions, expected_preset)
+        if type(pending.writer) is SettingsWriter:
+            from .settings_planning import proposal as measured_proposal
+            action, _ = measured_proposal(actions, expected_preset)
+        else:
+            action, _ = proposal(actions, expected_preset)
         if self._canonical(action) != pending.action_json:
             raise ReadOnly('Actions changed since review; prepare a new revision')
         self._context(pending.writer, pending.preset, pending.scene)
-        if (self._clock() >= pending.review._expires
+        if (self._clock() >= _expires(pending.review)
                 or pending.writer._review is not pending.review):
             raise ReadOnly('Native review changed or expired during the transition')
         return pending
@@ -183,7 +202,7 @@ class EditWorkflow:
             if target_confirmed is not True or external_audio_muted is not True:
                 raise ReadOnly('Explicit target review and fully muted external monitoring required')
             p.stage = 'confirm'
-            p.armed_until = min(self._clock() + 8, p.review._expires)
+            p.armed_until = min(self._clock() + 8, _expires(p.review))
             result = self._view(p)
             self._pending = p
             return result
@@ -195,7 +214,7 @@ class EditWorkflow:
             if (target_confirmed is not True or external_audio_muted is not True
                     or self._clock() >= p.armed_until):
                 raise ReadOnly('Fresh confirmed target, mute and unexpired SEND arm required')
-            method = p.writer.apply_amp if type(p.edit) is AmpEdit else p.writer.apply_name
+            method = p.writer.apply_setting if type(p.edit) is SettingEdit else p.writer.apply_amp if type(p.edit) is AmpEdit else p.writer.apply_name
             # The writer rereads its full baseline and rechecks expiry itself.
             # Unknown outcomes propagate unchanged; no catch, retry or restore.
             out = method(p.review, external_audio_muted=True)
