@@ -14,6 +14,7 @@ from fm9.device import ReadOnly
 from fm9.paths import resource_path
 from .amp_writer import AmpWriter, AmpReadbackError
 from .beta5_amp_writer import Beta5AmpWriter
+from .release3302_amp_writer import Release3302AmpWriter
 from .settings_writer import SettingsWriter, SettingsReadbackError
 from .edit_workflow import EditWorkflow
 
@@ -34,6 +35,9 @@ def configured_writer():
     ai = os.environ.get('TONECOMMAND_AXEFX3_AI_3302') == '1'
     if ai:
         return None if any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS) else SettingsWriter
+    release3302 = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_3302') == '1'
+    if release3302:
+        return Release3302AmpWriter if not (legacy or beta5) else None
     if legacy == beta5:  # Neither, or conflicting explicit selections: no writer.
         return None
     return Beta5AmpWriter if beta5 else AmpWriter
@@ -41,8 +45,8 @@ def configured_writer():
 
 def connect(chassis):
     """One constructor, no fallback or second MIDI connection."""
-    if (os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP') == '1'
-            and os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5') == '1'):
+    if sum(os.environ.get(flag) == '1' for flag in ('TONECOMMAND_AXEFX3_REVIEWED_AMP',
+            'TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5', 'TONECOMMAND_AXEFX3_REVIEWED_AMP_3302')) > 1:
         raise ReadOnly('Select only one explicitly measured Amp experiment')
     if (os.environ.get('TONECOMMAND_AXEFX3_AI_3302') == '1'
             and any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
@@ -131,10 +135,10 @@ def register(app, host):
                 amps = [b for b in blocks if b.effect_id == 58]
                 if len(amps) != 1 or amps[0].channel != 0 or amps[0].channels_supported != 4:
                     raise ReadOnly('An existing four-channel Amp 1 on channel A is required')
-                if type(dev) is Beta5AmpWriter:
+                if type(dev) in (Beta5AmpWriter, Release3302AmpWriter):
                     words = dev._bulk(58)
                     if words is None or words[0] != 0:
-                        raise ReadOnly('This Beta5 experiment requires existing 59 Bassguy Bright on Amp 1/A')
+                        raise ReadOnly('This experiment requires existing 59 Bassguy Bright on Amp 1/A')
                 values = {'DISTORT_DRIVE':dev._display(1), 'DISTORT_MID':dev._display(3)}
                 if any(type(v) not in (int,float) or not 0 <= v <= 10 for v in values.values()):
                     raise ReadOnly('Independent Gain and Mid displays must be readable')
