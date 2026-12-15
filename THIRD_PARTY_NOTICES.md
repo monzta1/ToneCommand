@@ -1,5 +1,10 @@
 # Third-Party Notices
 
+The read-only Axe-Fx III effect catalog contains factual model names and
+ordinals from measured Axe-Edit III firmware metadata. Its source build and
+cache fingerprint are retained. It contains no editor program code, IR audio,
+NAM weights or private User Cab names. Model names do not imply endorsement.
+
 This project stands on excellent prior work by the Fractal Audio community.
 This file states exactly what came from where and under which license.
 
