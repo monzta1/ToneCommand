@@ -21,6 +21,9 @@ Notable changes to ToneCommand. Dates are UTC.
 - Extract per-effect source/Auto Engage choice validation without device writes
   or UI wiring. Unchosen new bindings require clarification; existing bindings
   can be preserved but one effect's choice cannot authorize another effect.
+- Add pure complete-inventory and explicit-destination validation. First-free
+  suggestions never select or reserve a slot; occupied choices require a
+  separate acknowledgement. No scanner, memory writer or account workflow.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
