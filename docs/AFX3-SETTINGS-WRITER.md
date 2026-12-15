@@ -29,7 +29,11 @@ not an accidental broadening during refactoring.
 Synthetic port traffic exercises all 26 settings, signed zeros, dependencies,
 stale/foreign/expired reviews, no-ops, full preservation and uncertainty.
 These are software tests. Existing family hardware evidence does not qualify
-this refactored adapter automatically. Native MK2 regression, independent
-Axe-Edit comparison and ordinary typed-request/Review/Send acceptance remain
-required before application activation. No physical MK1 or audible acceptance
-is claimed. No preset is stored by this component.
+this refactored adapter automatically. The new clean writer subsequently
+passed a separate native MK2 regression on 10 December: all26 controls changed
+and explicitly restored, with full-state and independent Axe-Edit comparisons.
+The consuming pilot also passed a real-provider browser trial. Exact sources,
+conditions, restoration and limits are in
+[the dated hardware record](AFX3-SETTINGS-HARDWARE-20261210.md).
+No physical MK1 or audible acceptance is claimed. No preset is stored by this
+component, and the normal installation is not activated by this draft.
