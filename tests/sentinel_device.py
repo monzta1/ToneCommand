@@ -21,13 +21,13 @@ undo snapshot came first" are read off the log rather than argued.
 from __future__ import annotations
 
 from fm9.adapter import (CAPABILITY_PROTOCOLS, Capabilities, ReadPath,
-                         Topology)
+                         Topology, protocol_members)
 
 #: method name -> gate label, derived from the sub-Protocols.
 GATED_METHODS: dict[str, str] = {
     name: label
     for label, _gate, proto in CAPABILITY_PROTOCOLS
-    for name in proto.__protocol_attrs__
+    for name in protocol_members(proto)
 }
 
 #: The predicate for each gate, by label.

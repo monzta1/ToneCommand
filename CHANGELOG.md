@@ -4,6 +4,12 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Fixed
+- The server starts on Python 3.11 again (#351). It read a Protocol attribute
+  that only exists from Python 3.12, so `tonecommand` stopped at import on
+  3.11 although the project accepts it. The site builder had one 3.12-only
+  f-string too. CI now runs the whole suite on 3.11.
+
 ### Added
 - Add provenance-labelled model names for Drive, Compressor and Graphic EQ.
   This read-only component does not enable selectors, parameters, a planner,
