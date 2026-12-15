@@ -486,6 +486,8 @@ def save(patch: dict) -> AiSettings:
 
     if fields.get("model"):
         if "model" in patch:
+            if backend in ("cli", "grok"):
+                planner.validate_cli_model(patch["model"])
             new_model = str(patch.get("model") or "")
             models[slot] = new_model
             if not new_model:
@@ -512,6 +514,8 @@ def save(patch: dict) -> AiSettings:
 
     updated = AiSettings(backend=backend, base_url=base_url,
                          models=models, keys=keys, backend_explicit=explicit)
+    if backend in ("cli", "grok"):
+        planner.validate_cli_model(updated.model_for())
     _check_runnable(backend, updated)
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
