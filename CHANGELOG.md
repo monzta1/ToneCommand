@@ -18,6 +18,9 @@ Notable changes to ToneCommand. Dates are UTC.
 - Invalid runtime CLI model settings use the same `bad_config` failure in
   blocking and streaming planning, allowing the configured fallback chain.
   The source reader reports the configuration error before starting a process.
+- Extract per-effect source/Auto Engage choice validation without device writes
+  or UI wiring. Unchosen new bindings require clarification; existing bindings
+  can be preserved but one effect's choice cannot authorize another effect.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
