@@ -4,6 +4,8 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+## 1.6.10 (2026-12-15)
+
 ### Fixed
 - The server starts on Python 3.11 again (#351). It read a Protocol attribute
   that only exists from Python 3.12, so `tonecommand` stopped at import on
