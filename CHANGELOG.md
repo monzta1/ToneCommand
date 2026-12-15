@@ -27,6 +27,9 @@ Notable changes to ToneCommand. Dates are UTC.
 - Connect the separately accepted exact 33.02 Gain/Mid writer to the existing
   one-use review/confirm/send bridge behind its own explicit experiment flag.
   Default connections and all unrelated writes remain read-only.
+- Add a table-driven preserving Axe-Fx III scalar component with one-use,
+  expiring writes and independent full observed-state verification. Not enabled
+  in the application; native acceptance of the refactor remains required.
 - Record the measured Axe-Fx III settings vocabulary and fixture conditions
   for shared planning and preservation. This data-only table enables no writes.
 
