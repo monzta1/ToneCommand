@@ -18,6 +18,60 @@ Notable changes to ToneCommand. Dates are UTC.
   source sent straight to /api/copy-effects is still a wire number. Changing
   the setting closes an open install plan instead of re-mapping its numbers.
 
+- Add an opt-in, read-only Axe-Fx III modifier-label observer. Complete-state
+  observations bracket passive Source/Auto Engage/channel-scope text requests.
+  No default adapter, writer admission, route, controller SET or Store changes.
+
+### Tests
+- Give the four immediate fake-port III AI caller fixtures a module-local packet
+  observation clock. Host descheduling is not missing synthetic MIDI. Keep
+  real request/review deadlines and expiry-negative coverage unchanged.
+- Synchronize queued Gig Lock tests at actual lock entry instead of assuming
+  a request reaches the device lock within 0.3 seconds. Refusal assertions and
+  production locking remain unchanged. The portable shared fix is PR33.
+
+### Added
+- Add the separately observed active Double Verb Normal Amp1/A scalar
+  context to the shared Gain/Mid table without widening reset, engage,
+  Level, controller, Store or NAM authority. Native qualification is separate.
+- Reduce redundant scalar planning captures with one bracketed read-only
+  observation cohort. Keep independent displays, exact fixture checks and
+  all fresh Review/SEND preservation and output-permit boundaries unchanged.
+- Explain familiar Amp/Drive/effect names for currently available shared III
+  planner rows, without changing the table, schema, writer or admission scope.
+  The synthetic streaming test uses a modeled observation clock rather than
+  scheduler delays; production deadlines and deadline-negative tests stay intact.
+- Qualify the separately measured active Brit 800 context for the same two
+  preserving Gain/Mid rows. Retain the observed bypass state; no Amp engage,
+  Level, model, Store, controller or NAM permission is added.
+- Qualify preserving Gain/Mid on the bypassed Brit 800 2204 High Amp 1/A
+  fixture at the exact observed -12 dB word, reusing the shared table/writer
+  and normal AI stages. No automatic engage, level write, Store or NAM.
+- Qualify preserving Gain/Mid adjustments on the observed active Double Verb
+  Amp 1/A fixture at -12 dB, reusing the shared table/writer and AI flow.
+  No new model-reset, bypass, Level, controller, Store or NAM permission.
+  Record native/independent-editor preservation and real typed-request SEND,
+  including the retained post-SEND helper wording mismatch and full restoration.
+- Connect explicit active-Amp preparation to the ordinary AI/Review/SEND flow
+  behind a separate non-overlapping opt-in, with visible staging impact.
+  Record exact-source native, real-browser SEND, independent editor and saved
+  restoration acceptance in docs/AFX3-AI-ACTIVE-HARDWARE-20261210.md.
+- Prepare active Amp A model changes on the shared owner through an explicit
+  bypass-only stage, without level writes, automatic engage, Store or NAM.
+- Connect the two qualified Amp A model-reset choices to the shared AI and
+  Review/Confirm/SEND flow behind a separate non-overlapping opt-in. The
+  target confirmation explicitly acknowledges replacement of shared voicing.
+  Review shows the independently observed old/new model names, not an
+  unread or inferred FM9 type value.
+- Prepare an Amp A model-reset component on the shared current-sound owner,
+  retaining explicit reset consent and whole-state/eight-scene preservation.
+  Two measured models only; no app activation, Store or NAM.
+- Connect a separate Axe-Fx III transition opt-in to ordinary AI requests and
+  Review/Confirm/SEND. One qualified setting, bypass or existing scene recall;
+  preparation stays read-only. No full rig, model/channel choice or Store.
+- Prepare a shared current-sound owner for measured effect bypass and scene
+  recall. Review stays read-only; confirmed muted SEND verifies preservation
+  of all eight scene maps. Not registered or native-qualified by this slice.
 ### Docs
 - The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
   JSON schema under Cursor-managed inference (#358).
@@ -63,6 +117,10 @@ Notable changes to ToneCommand. Dates are UTC.
   Axe-Edit comparison on 10 December.
 - Record the measured Axe-Fx III settings vocabulary and fixture conditions
   for shared planning and preservation. This data-only table enables no writes.
+### Tests
+- Synchronize queued Gig Lock tests at actual lock entry instead of assuming
+  a request reaches the device lock within 0.3 seconds. Refusal assertions and
+  production locking remain unchanged.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers

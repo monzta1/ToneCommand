@@ -7,8 +7,19 @@ What this program is shaped like, why, and what is wrong with it. Written
 
 The opt-in Axe-Fx III current-sound planner uses its measured settings table
 and preserving writer through the existing reviewed-edit stages. The first
-caller admits one scalar change; generic execution stays read-only. This
-slice measures server.py at 9,472 lines; native acceptance remains separate.
+caller admits one scalar change; a separate transition opt-in admits one
+measured bypass or existing scene recall. Generic execution stays read-only.
+This slice measures server.py at 9472 lines; native acceptance is recorded per
+source/runtime, not inferred from earlier component evidence.
+
+A further explicit model profile reuses that owner and the same stages for
+the two measured Amp A resets. The existing target checkbox explicitly names
+the shared-voicing reset; both Confirm and SEND require its strict consent.
+No additional manual screen or generic write capability is introduced.
+
+A separate active-model opt-in includes the explicitly reviewed Amp bypass
+preparation in SEND only. Existing model/scalar/transition opt-ins retain their
+original scope. No model selection or bypass happens during AI planning.
 
 A local FastAPI server owns the only connection to the FM9 and exposes it over
 HTTP; a single-page browser UI drives it; an LLM turns sentences into proposed
