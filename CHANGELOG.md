@@ -13,7 +13,10 @@ Notable changes to ToneCommand. Dates are UTC.
   N" all follow it, and a number you type maps to the slot FM9-Edit shows
   under it. Display only: the store whitelist stays in wire numbers and
   allows exactly the same slots either way. The FM3 keeps its own numbering
-  (#308).
+  (#308). Behaviour change: "copy from preset 6" used to mean wire 6 (shown
+  as 007 at the default); it now means the preset shown as 006. A digit
+  source sent straight to /api/copy-effects is still a wire number. Changing
+  the setting closes an open install plan instead of re-mapping its numbers.
 
 ### Docs
 - The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's

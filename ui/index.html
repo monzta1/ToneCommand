@@ -10136,11 +10136,12 @@ async function runAxeChange(url) {
 
 // #349: what the connected unit adds to a wire number to show it. The live
 // preset carries both numbers, so the unit's own answer wins (an FM3 counts
-// from 0 whatever the FM9 setting says); before it is read, the setting.
+// from 0 whatever the FM9 setting says); before it is read, the server's
+// offset for the connected unit, and only then the FM9 setting.
 function editorOffset() {
   const p = lastState && lastState.preset;
   if (p && p.editor != null && p.number != null) return p.editor - p.number;
-  return presetNumberingStart;
+  return presetNumberingShown != null ? presetNumberingShown : presetNumberingStart;
 }
 // A preset number as a person typed it -> the wire number, or null.
 function wireFromEditor(editor) {
@@ -13147,8 +13148,10 @@ loadAiSettings();
 // setting behind it is not identified, so the owner says which. Only how a
 // number is shown and typed changes: wire numbers and the store list do not.
 let presetNumberingStart = 1;
+let presetNumberingShown = null;
 function showNumbering(d) {
   presetNumberingStart = d.start;
+  presetNumberingShown = Number.isInteger(d.shown) ? d.shown : null;
   $('numstart').value = String(d.start);
   $('numstartout').textContent = d.applies
     ? `Wire preset 0 shows as ${String(d.start).padStart(3, '0')}.`
@@ -13166,6 +13169,14 @@ $('numstartsave').onclick = async () => {
   if (d.error) { $('numstartout').textContent = d.error; return; }
   showNumbering(d);
   log(`preset numbering now starts at ${d.start}`, 'ok');
+  // An open install plan holds numbers typed under the old numbering; close
+  // it rather than re-map them to different slots.
+  const plan = $('installfound');
+  if (plan && !plan.hidden) {
+    plan.hidden = true;
+    plan.innerHTML = '';
+    log('install plan closed: numbering changed, open it again', 'warn');
+  }
   await loadPresets(false);
   await loadSlotSpec();
   await loadSaveSlots(false);
