@@ -9,6 +9,9 @@ Notable changes to ToneCommand. Dates are UTC.
   No new model, bypass, level, scene, Store or unmuted-monitoring permission.
   Native SET/readback, independent Axe-Edit and exact restoration evidence
   is recorded in docs/AFX3-ACTIVE-REVERB.md.
+### Docs
+- The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
+  JSON schema under Cursor-managed inference (#358).
 
 ## 1.6.10 (2026-12-15)
 
