@@ -29,7 +29,7 @@ from fm9.paths import require_supported_install
 require_supported_install()
 
 from fm9.adapter import (CAPABILITY_PROTOCOLS, UNDECLARED, Capabilities,
-                         DeviceAdapter)
+                         DeviceAdapter, protocol_members)
 from fm9.device import FM9, FM9NotFound, ReadOnly, get_cab_slots, get_store_slots
 from fm9.registry import Registry
 from fm9 import (acquire, ai_settings, artist_pack, axechange, bundlefile, cabfile,
@@ -695,7 +695,7 @@ class CapabilityDeclined(Exception):
 GATED_METHODS: dict = {
     name: (label, gate)
     for label, gate, proto in CAPABILITY_PROTOCOLS
-    for name in proto.__protocol_attrs__
+    for name in protocol_members(proto)
 }
 
 

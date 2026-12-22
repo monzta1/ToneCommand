@@ -158,6 +158,16 @@ def _files_under(root: Path) -> set[Path]:
     return {p for p in root.rglob("*") if p.is_file()}
 
 
+def _capture_files_in_home() -> set[Path]:
+    """What a capture fetch could leave in ~/.tonecommand. The diagnostics
+    log is left out: tests running in parallel share the home folder and
+    may write it at any moment (a Windows CI run failed on exactly that)."""
+    home = Path.home() / ".tonecommand"
+    if not home.exists():
+        return set()
+    return {p for p in _files_under(home) if p.name != "diagnostics.jsonl"}
+
+
 def test_plan_route_resolves_the_capture_and_keeps_the_actions(client, monkeypatch, tmp_path):
     r = client.post("/api/recipes/plan", json={"recipe": _recipe(), "known": [SHA]}).json()
     assert r["capture"]["status"] == "available" and "in your library" in r["capture"]["line"]
@@ -169,12 +179,12 @@ def test_plan_route_resolves_the_capture_and_keeps_the_actions(client, monkeypat
     monkeypatch.setenv("TONE3000_SECRET_KEY", "t3k_cs_mine")
     monkeypatch.setattr(rc, "default_fetch", _fetch())
     before = _files_under(tmp_path)
-    home_before = _files_under(Path.home() / ".tonecommand") if (Path.home() / ".tonecommand").exists() else set()
+    home_before = _capture_files_in_home()
     r = client.post("/api/recipes/plan", json={"recipe": _recipe()}).json()
     assert r["capture"]["status"] == "available" and "bytes" not in r["capture"]
     assert r["capture"]["intake"]["items"][0]["sha256"] == SHA
     assert _files_under(tmp_path) == before
-    home_after = _files_under(Path.home() / ".tonecommand") if (Path.home() / ".tonecommand").exists() else set()
+    home_after = _capture_files_in_home()
     assert home_after == home_before
     # an invalid capture field is said, the actions still planned
     bad = _recipe(capture=_field(source="ToneHunt"))

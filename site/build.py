@@ -352,11 +352,15 @@ GA4_SNIPPET = ("" if not GA4_ID else
                f'gtag("js",new Date());gtag("config","{GA4_ID}",{{"anonymize_ip":true}});</script>')
 
 
+#: Inside an f-string expression a backslash is a SyntaxError before Python 3.12.
+CURRENT = ' aria-current="page"'
+
+
 def page(*, title: str, description: str, body: str, path: str,
          version: str, mermaid: bool = False, wide: bool = False) -> str:
     full_title = "ToneCommand" if path == "/" else f"{title} | ToneCommand"
     nav = "".join(
-        f'<a href="{href}"{" aria-current=\"page\"" if _active(path, href) else ""}>{label}</a>'
+        f'<a href="{href}"{CURRENT if _active(path, href) else ""}>{label}</a>'
         for href, label in NAV
     )
     mermaid_tag = (
@@ -531,12 +535,11 @@ def build_home(readme: str, release: dict) -> None:
 
     hero = f"""
 <aside class="newsbar">
-  <p><strong>New in 1.6.9</strong> Security hardening from an independent review:
-  changes now need your install's own access key, AI keys go only to the
-  address they were set up for, and updates install only published releases.
-  Thanks to Craftsman on the Fractal forum.
-  <a href="https://github.com/monzta1/ToneCommand/blob/main/SECURITY.md">Security model</a> ·
-  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.9">What's new</a></p>
+  <p><strong>New in 1.6.10</strong> Axe-Fx III owners can try the first requests in
+  words: one measured setting on the current sound, through Review and Send,
+  behind an opt-in flag. ToneCommand starts on Python 3.11 again. Thanks to
+  Axelman8 for the Axe-Fx III work and Guddler for the report.
+  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.10">What's new</a></p>
 </aside>
 
 <section class="hero2">

@@ -32,6 +32,7 @@ from fm9.adapter import (CAPABILITY_PROTOCOLS, Capabilities,      # noqa: E402
                          DeviceAdapter, SceneSlotState, conformance)
 from fm9.device import FM9                                        # noqa: E402
 from stub_device import StubDevice                                # noqa: E402
+from fm9.adapter import protocol_members
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVER = ROOT / "server.py"
@@ -65,7 +66,7 @@ def _server_tree():
 
 
 def _protocol_members(proto) -> set[str]:
-    return set(proto.__protocol_attrs__)
+    return set(protocol_members(proto))
 
 
 # Methods that stay FM9-only, each with the reason it is not device-general.

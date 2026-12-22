@@ -569,12 +569,23 @@ def contract_members() -> tuple:
     contract and certified against nothing. A list maintained by hand beside
     a contract will always drift, so it is derived here instead.
     """
-    return tuple(sorted(DeviceAdapter.__protocol_attrs__))
+    return tuple(sorted(protocol_members(DeviceAdapter)))
+
+
+def protocol_members(proto) -> set[str]:
+    """A Protocol's member names. `__protocol_attrs__` exists from Python
+    3.12; on 3.11, which this project still supports (#351), typing's own
+    helper computes the same set."""
+    members = getattr(proto, "__protocol_attrs__", None)
+    if members is None:
+        import typing
+        members = typing._get_protocol_attrs(proto)
+    return set(members)
 
 
 def _members_of(proto) -> tuple:
     """Every name a Protocol requires, read off the Protocol itself."""
-    return tuple(sorted(proto.__protocol_attrs__))
+    return tuple(sorted(protocol_members(proto)))
 
 
 def _signature_problems(impl, proto, label: str) -> list[str]:

@@ -126,19 +126,36 @@ jobs:
         env:
           TONECOMMAND_SIM: "1"
 
+  py311:
+    # #351: 3.11 is the oldest Python pyproject.toml accepts, and a 3.12-only
+    # attribute once stopped the server starting there. The whole suite on
+    # Linux keeps the floor honest.
+    name: py311 (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: The whole suite
+        run: pytest tests/ -q -n auto
+
   tests:
     # The one required check on main, kept under that exact name: a matrix
     # job reports as "suite (...)", which branch protection would wait for
     # forever. This gate fails unless every shard on every OS and both
     # accounts passed. A cancelled or skipped job is not coverage.
-    needs: [suite, account, cli, py314]
+    needs: [suite, account, cli, py311, py314]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every shard, both accounts, the macOS CLI paths and Python 3.14 passed
+      - name: Every shard, both accounts, the macOS CLI paths, Python 3.11 and 3.14 passed
         run: |
-          echo "suite: ${{ needs.suite.result }}; account: ${{ needs.account.result }}; cli: ${{ needs.cli.result }}; py314: ${{ needs.py314.result }}"
+          echo "suite: ${{ needs.suite.result }}; account: ${{ needs.account.result }}; cli: ${{ needs.cli.result }}; py311: ${{ needs.py311.result }}; py314: ${{ needs.py314.result }}"
           test "${{ needs.suite.result }}" = "success"
           test "${{ needs.account.result }}" = "success"
           test "${{ needs.cli.result }}" = "success"
+          test "${{ needs.py311.result }}" = "success"
           test "${{ needs.py314.result }}" = "success"
