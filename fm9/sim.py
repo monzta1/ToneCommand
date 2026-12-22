@@ -344,7 +344,8 @@ class SimFM9Core:
     # body carrying its name. Parameter edits are not modelled in the body.
     #: Test hook: None answers; "silent" answers nothing; "garbage" sends a
     #: dump whose chunk fails its checksum; "truncated" stops before the
-    #: footer; "wrong_slot" sends a header naming another preset.
+    #: footer; "wrong_slot" sends a header naming another preset; "loads"
+    #: answers correctly but also loads the slot into the edit buffer.
     dump_fault = None
 
     def _fn_03(self, b):
@@ -365,6 +366,8 @@ class SimFM9Core:
             frames[1][-2] ^= 0x01
         if fault == "truncated":
             frames = frames[:-1]
+        if fault == "loads":
+            self.st.select_preset(slot)     # as if the read loaded the slot
         return frames
 
     # ---- user-cab (IR) install and read-back (0x19, 0x7A/0x7B/0x7C) ------

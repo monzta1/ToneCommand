@@ -108,67 +108,71 @@ def clear(dev, slot: int) -> dict:
                 "detail": f"slot {before['label']} already reads <EMPTY>; "
                           f"nothing to clear"}
     held = _hold_backup(dev, slot)
-    steps = [f"clearing {before['label']}: {before['name']!r}"]
-    landed = dev.select_preset(slot)
-    time.sleep(SETTLE * 2)
-    # The select decides which preset every write below edits. A dropped bank
-    # or program change would leave someone else's preset in the buffer and
-    # this would then clear THAT one, permanently. Confirm the unit agrees.
-    if landed is None or landed[0] != slot:
+    try:
+        steps = [f"clearing {before['label']}: {before['name']!r}"]
+        landed = dev.select_preset(slot)
+        time.sleep(SETTLE * 2)
+        # The select decides which preset every write below edits. A dropped bank
+        # or program change would leave someone else's preset in the buffer and
+        # this would then clear THAT one, permanently. Confirm the unit agrees.
+        if landed is None or landed[0] != slot:
+            return {"ok": False, "slot": slot, "label": before["label"],
+                    "steps": steps,
+                    "detail": (f"refusing to clear: asked for {before['label']} "
+                               f"but the unit reports {landed!r} loaded. Not "
+                               f"erasing a preset that was never confirmed.")}
+
+        cells = dev.read_grid() or []
+        for c in sorted(cells, key=lambda c: (c.col, c.row)):
+            dev.place_block((c.row + 1, c.col + 1), 0)
+            time.sleep(0.18)
+        steps.append(f"emptied {len(cells)} grid cells")
+
+        for scene in range(1, 9):
+            dev.rename_scene(scene, "")
+            time.sleep(0.12)
+        steps.append("blanked all eight scene names")
+
+        dev.rename_preset(p.EMPTY_SLOT_NAME)
+        time.sleep(SETTLE)
+        steps.append(f"wrote the {p.EMPTY_SLOT_NAME} marker into the name field")
+
+        dev.store_preset(slot)          # whitelist enforced in there, not here
+        steps.append(f"stored to {before['label']} - this is the irreversible part")
+
+        # Finding 16: an immediate read-back races the device's validation pass.
+        # Select away and back before believing any of it.
+        dev.select_preset(PARK if slot != PARK else 1)
+        time.sleep(SETTLE * 2)
+        dev.select_preset(slot)
+        time.sleep(SETTLE * 2)
+        after = describe(dev, slot)
+        grid_after = dev.read_grid() or []
+        ok = bool(after.get("empty")) and not grid_after
+        steps.append(f"reloaded: name {after.get('name')!r}, "
+                     f"{len(grid_after)} grid cells")
+
+        backup = _backup_of(dev, held)
+        return {
+            "ok": ok, "slot": slot, "label": before["label"],
+            "was": before["name"], "steps": steps, "backup": backup,
+            "name": after.get("name"), "ghost": after.get("ghost"),
+            "cells": len(grid_after),
+            "detail": (f"{before['label']} is now empty. It read "
+                       f"{before['name']!r}; that preset is gone from the unit"
+                       + (f". Backed up first: {backup['path']}"
+                          if backup and backup.get("path") else
+                          " and there is no copy of it here.")
+                       if ok else
+                       f"clear did not take: after a reload the slot reads "
+                       f"{after.get('name')!r} with {len(grid_after)} grid cells. "
+                       f"The preset may be damaged rather than cleared; check it "
+                       f"on the unit."),
+        }
+    finally:
+        # #350: a backup held for a store that did not happen (any
+        # early return or exception) must not outlive this call.
         _drop_backup(dev)
-        return {"ok": False, "slot": slot, "label": before["label"],
-                "steps": steps,
-                "detail": (f"refusing to clear: asked for {before['label']} "
-                           f"but the unit reports {landed!r} loaded. Not "
-                           f"erasing a preset that was never confirmed.")}
-
-    cells = dev.read_grid() or []
-    for c in sorted(cells, key=lambda c: (c.col, c.row)):
-        dev.place_block((c.row + 1, c.col + 1), 0)
-        time.sleep(0.18)
-    steps.append(f"emptied {len(cells)} grid cells")
-
-    for scene in range(1, 9):
-        dev.rename_scene(scene, "")
-        time.sleep(0.12)
-    steps.append("blanked all eight scene names")
-
-    dev.rename_preset(p.EMPTY_SLOT_NAME)
-    time.sleep(SETTLE)
-    steps.append(f"wrote the {p.EMPTY_SLOT_NAME} marker into the name field")
-
-    dev.store_preset(slot)          # whitelist enforced in there, not here
-    steps.append(f"stored to {before['label']} - this is the irreversible part")
-
-    # Finding 16: an immediate read-back races the device's validation pass.
-    # Select away and back before believing any of it.
-    dev.select_preset(PARK if slot != PARK else 1)
-    time.sleep(SETTLE * 2)
-    dev.select_preset(slot)
-    time.sleep(SETTLE * 2)
-    after = describe(dev, slot)
-    grid_after = dev.read_grid() or []
-    ok = bool(after.get("empty")) and not grid_after
-    steps.append(f"reloaded: name {after.get('name')!r}, "
-                 f"{len(grid_after)} grid cells")
-
-    backup = _backup_of(dev, held)
-    return {
-        "ok": ok, "slot": slot, "label": before["label"],
-        "was": before["name"], "steps": steps, "backup": backup,
-        "name": after.get("name"), "ghost": after.get("ghost"),
-        "cells": len(grid_after),
-        "detail": (f"{before['label']} is now empty. It read "
-                   f"{before['name']!r}; that preset is gone from the unit"
-                   + (f". Backed up first: {backup['path']}"
-                      if backup and backup.get("path") else
-                      " and there is no copy of it here.")
-                   if ok else
-                   f"clear did not take: after a reload the slot reads "
-                   f"{after.get('name')!r} with {len(grid_after)} grid cells. "
-                   f"The preset may be damaged rather than cleared; check it "
-                   f"on the unit."),
-    }
 
 
 MAX_NAME = 32          # the FM9's preset name field
@@ -197,36 +201,40 @@ def rename(dev, slot: int, new_name: str) -> dict:
                 "detail": f"{before['label']} is already called {name!r}"}
 
     held = _hold_backup(dev, slot)
-    steps = [f"renaming {before['label']}: {before['name']!r} -> {name!r}"]
-    landed = dev.select_preset(slot)
-    time.sleep(SETTLE * 2)
-    # Same reason as the erase: a dropped program change would leave someone
-    # else's preset in the buffer, and the store below would then write it
-    # over this slot under the new name.
-    if landed is None or landed[0] != slot:
+    try:
+        steps = [f"renaming {before['label']}: {before['name']!r} -> {name!r}"]
+        landed = dev.select_preset(slot)
+        time.sleep(SETTLE * 2)
+        # Same reason as the erase: a dropped program change would leave someone
+        # else's preset in the buffer, and the store below would then write it
+        # over this slot under the new name.
+        if landed is None or landed[0] != slot:
+            return {"ok": False, "slot": slot, "label": before["label"],
+                    "steps": steps,
+                    "detail": (f"refusing to rename: asked for {before['label']} "
+                               f"but the unit reports {landed!r} loaded.")}
+
+        dev.rename_preset(name)
+        time.sleep(SETTLE)
+        dev.store_preset(slot)          # whitelist enforced in there, not here
+        steps.append(f"stored to {before['label']}")
+
+        # Finding 16 again: read it back only after a reload.
+        dev.select_preset(PARK if slot != PARK else 1)
+        time.sleep(SETTLE * 2)
+        dev.select_preset(slot)
+        time.sleep(SETTLE * 2)
+        after = describe(dev, slot)
+        ok = after.get("name") == name
+        steps.append(f"reloaded: name {after.get('name')!r}")
+        return {"ok": ok, "slot": slot, "label": before["label"],
+                "was": before["name"], "name": after.get("name"), "steps": steps,
+                "backup": _backup_of(dev, held),
+                "detail": (f"{before['label']} is now {name!r}"
+                           if ok else
+                           f"rename did not take: after a reload the slot reads "
+                           f"{after.get('name')!r}. Check it on the unit.")}
+    finally:
+        # #350: a backup held for a store that did not happen (any
+        # early return or exception) must not outlive this call.
         _drop_backup(dev)
-        return {"ok": False, "slot": slot, "label": before["label"],
-                "steps": steps,
-                "detail": (f"refusing to rename: asked for {before['label']} "
-                           f"but the unit reports {landed!r} loaded.")}
-
-    dev.rename_preset(name)
-    time.sleep(SETTLE)
-    dev.store_preset(slot)          # whitelist enforced in there, not here
-    steps.append(f"stored to {before['label']}")
-
-    # Finding 16 again: read it back only after a reload.
-    dev.select_preset(PARK if slot != PARK else 1)
-    time.sleep(SETTLE * 2)
-    dev.select_preset(slot)
-    time.sleep(SETTLE * 2)
-    after = describe(dev, slot)
-    ok = after.get("name") == name
-    steps.append(f"reloaded: name {after.get('name')!r}")
-    return {"ok": ok, "slot": slot, "label": before["label"],
-            "was": before["name"], "name": after.get("name"), "steps": steps,
-            "backup": _backup_of(dev, held),
-            "detail": (f"{before['label']} is now {name!r}"
-                       if ok else
-                       f"rename did not take: after a reload the slot reads "
-                       f"{after.get('name')!r}. Check it on the unit.")}

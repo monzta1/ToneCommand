@@ -291,3 +291,76 @@ def test_restore_route_keeps_the_whitelist_and_the_gig_lock(client, monkeypatch)
 def test_compose_reports_the_original_not_its_own_intermediate(client):
     r = client.post("/api/compose", json={"target": 142, "base": "5"}).json()
     assert r["backup"]["replaced"] == "Sim Preset 142"
+
+
+# --- review fixes: the read never sits between edits and the store ----------
+
+@pytest.mark.parametrize("loaded", [133, 140])
+def test_a_read_that_loads_the_slot_refuses_the_store(dev, loaded):
+    """If fn 0x03 put the read slot into the edit buffer, storing next would
+    write the slot's old content back (or drop another preset's edits). The
+    loaded preset is checked around the read; any change refuses."""
+    dev.select_preset(loaded)
+    dev.rename_preset("Edited")
+    dev.sim_core.dump_fault = "loads"
+    sent = _recording(dev)
+    with pytest.raises(slot_backup.BackupFailed, match="Nothing was stored"):
+        dev.store_preset(140)
+    assert _stores(sent) == []
+    assert dev.slot_name(140).name == "Sim Preset 140"
+
+
+def test_a_plan_that_stores_backs_up_before_its_first_edit(client, signed):
+    sent = _recording(server._fm9)
+    out = client.post("/api/apply", json=signed([
+        {"kind": "rename_preset", "type_name": "Plan Built"},
+        {"kind": "store", "value": 140}])).json()
+    assert all(r["ok"] for r in out["results"]), out
+    reads = [i for i, x in enumerate(sent) if x[0] == p.FN_STORED_PRESET_READ]
+    renames = [i for i, x in enumerate(sent) if x == (0x01, 0x28)]
+    assert reads and renames and max(reads) < min(renames)
+    store = next(r for r in out["results"] if r["action"]["kind"] == "store")
+    assert store["backup"]["replaced"] == "Sim Preset 140"
+
+
+def test_a_plan_whose_backup_fails_writes_nothing(client, signed):
+    server._fm9.sim_core.dump_fault = "silent"
+    sent = _recording(server._fm9)
+    out = client.post("/api/apply", json=signed([
+        {"kind": "rename_preset", "type_name": "Never Sent"},
+        {"kind": "store", "value": 140}])).json()
+    assert out.get("refused") == "backup_failed"
+    assert (0x01, 0x28) not in sent and _stores(sent) == []
+
+
+def test_a_backup_held_by_an_aborted_rename_is_not_reused(dev, monkeypatch):
+    from fm9 import slots
+
+    def boom(name):
+        raise RuntimeError("unit went away mid-rename")
+    monkeypatch.setattr(dev, "rename_preset", boom)
+    monkeypatch.setattr(slots, "SETTLE", 0)
+    with pytest.raises(RuntimeError):
+        slots.rename(dev, 140, "Whatever")
+    assert dev._pending_backup is None
+    sent = _recording(dev)
+    dev.store_preset(140)                # takes its own, fresh backup
+    assert any(x[0] == p.FN_STORED_PRESET_READ for x in sent)
+
+
+def test_a_held_backup_expires(dev):
+    held = dev.backup_before_store(140)
+    slot, backup, at = dev._pending_backup
+    dev._pending_backup = (slot, backup, at - dev.PENDING_BACKUP_MAX_AGE - 1)
+    dev.store_preset(140)
+    assert dev.last_store_backup is not held
+    assert dev.PENDING_BACKUP_MAX_AGE <= 120
+
+
+def test_a_header_mismatch_is_not_retried(dev):
+    dev.sim_core.dump_fault = "wrong_slot"
+    sent = _recording(dev)
+    with pytest.raises(slot_backup.BackupFailed,
+                       match="header names preset 141, not 140"):
+        dev.read_preset_dump(140)
+    assert [x[0] for x in sent].count(p.FN_STORED_PRESET_READ) == 1

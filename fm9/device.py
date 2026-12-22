@@ -454,7 +454,7 @@ class FM9:
     #: A backup taken ahead of a store by backup_before_store: (slot, backup,
     #: monotonic time). Consumed by the next store to that slot.
     _pending_backup = None
-    PENDING_BACKUP_MAX_AGE = 600.0
+    PENDING_BACKUP_MAX_AGE = 120.0
 
     def _send(self, frame: list[int]):
         if len(frame) > 5 and frame[0] == 0xF0:
@@ -782,6 +782,7 @@ class FM9:
                         return raw
                     problem = (f"the dump's header names preset "
                                f"{pf.source_slot}, not {preset}")
+                    break                   # not transient: do not retry
             if timeouts >= 2 or attempt == self.dump_read_attempts:
                 break
             _settle(self, min(0.25 * (2 ** (attempt - 1)), 2.0))
@@ -823,6 +824,12 @@ class FM9:
         if got.empty:
             backup = slot_backup.StoreBackup(slot, None, True, None)
         else:
+            # The read must not disturb what the store will write. Whether
+            # fn 0x03 touches the edit buffer is not yet measured on our unit,
+            # so the loaded preset is read (settled) before and after it, and
+            # any change refuses the store rather than writing old content.
+            _settle(self, 0.1)
+            loaded = self.current_preset() or self.current_preset()
             try:
                 raw = self.read_preset_dump(slot)
                 path = slot_backup.save(slot, got.name, raw,
@@ -831,6 +838,14 @@ class FM9:
                 raise slot_backup.BackupFailed(
                     f"store to slot {p.slot_label(slot)} refused: could not back "
                     f"up {got.name!r} first ({e}). Nothing was sent.") from e
+            now = self.current_preset() or self.current_preset()
+            if loaded is None or now != loaded:
+                raise slot_backup.BackupFailed(
+                    f"store to slot {p.slot_label(slot)} refused: the loaded "
+                    f"preset read {loaded!r} before the backup read and "
+                    f"{now!r} after it, so the edit buffer may no longer hold "
+                    f"what was meant to be stored. Nothing was stored; the "
+                    f"backup is at {path}.")
             backup = slot_backup.StoreBackup(slot, got.name, False, str(path))
         self._pending_backup = (slot, backup, time.monotonic())
         return backup

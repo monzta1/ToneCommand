@@ -6929,6 +6929,10 @@ def api_compose(body: ComposeBody):
             if base_num is not None:
                 fm9.select_preset(base_num)          # buffer becomes the base tone
                 fm9.store_preset(body.target)        # and lands on the target slot
+                if body.store:
+                    # #350: hold the second store's backup before the edits,
+                    # so its slot read never sits between them and the store.
+                    fm9.backup_before_store(body.target)
             fm9.select_preset(body.target)           # now edit the target
 
             # 3. Transplant each requested block from its source.
@@ -9137,6 +9141,27 @@ def _apply_for(body: ApplyBody, on_step=None):
                                 "refused": "no_recovery_snapshot"}
                     results.append({"action": {"kind": "snapshot"}, "ok": False,
                                     "detail": f"could not snapshot for undo: {e}"})
+            # #350: a plan that stores backs the target up NOW, before its
+            # first edit, so the slot read never sits between the edits and
+            # the store. The store action uses this backup. A backup that
+            # fails refuses the whole plan with nothing written; a slot
+            # outside the whitelist is left for the store action to refuse,
+            # as before.
+            store_to = next((int(a.value) for a in body.actions
+                             if a.kind == "store" and a.value is not None), None)
+            if (store_to is not None and not fm3_writes
+                    and hasattr(fm9, "backup_before_store")):
+                from fm9.slot_backup import BackupFailed
+                fm9.discard_pending_backup()
+                try:
+                    fm9.backup_before_store(store_to)
+                except BackupFailed as e:
+                    results.append({"action": {"kind": "backup"}, "ok": False,
+                                    "detail": str(e)})
+                    return {"results": results, "health": [],
+                            "refused": "backup_failed"}
+                except PermissionError:
+                    pass
             def step(ok: bool, a: Action) -> None:
                 """One progress event, refusals included. A step that fails
                 must not take the transmit down with it, and a refused action
