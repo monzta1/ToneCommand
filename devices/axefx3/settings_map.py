@@ -87,12 +87,12 @@ DOUBLE_VERB = replace(FIXTURES['DISTORT'], model='Double Verb Vibrato',
     protected_modifiers=(0, 21), evidence='https://github.com/Axelman8/ToneCommand/'
     'blob/pr/axefx3-doubleverb-settings-20261210/docs/AFX3-DOUBLEVERB-SETTINGS.md')
 
-# The separately qualified post-selector Brit fixture stays bypassed. It is
-# not permission to engage an amp, choose other models or write Level.
+# Separately qualified scalar contexts retain their observed bypass state.
+# This is not permission to engage an amp, choose models or write Level.
 BRIT_800 = replace(FIXTURES['DISTORT'], model='Brit 800 2204 High',
-    required_words=((0, 14), (21, 44563)), bypassed=True,
+    required_words=((0, 14), (21, 44563)), bypassed=None,
     protected_modifiers=(0, 21), evidence='https://github.com/Axelman8/ToneCommand/'
-    'blob/pr/axefx3-brit800-settings-20261211/docs/AFX3-BRIT800-SETTINGS.md')
+    'blob/pr/axefx3-brit800-active-settings-20261211/docs/AFX3-BRIT800-ACTIVE-SETTINGS.md')
 
 # The already-active clean voice is a separate observed scalar context, not
 # authority to reset/engage this model or edit any other instance/channel.

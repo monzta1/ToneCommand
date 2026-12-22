@@ -38,13 +38,12 @@ def test_brit_setting_once_complete_preservation_and_matching_noop(device,pid):
     assert len(ports.writes)==1
 
 
-@pytest.mark.parametrize('fault',['model','level','active','channel','modifier',
+@pytest.mark.parametrize('fault',['model','level','channel','modifier',
     'model_modifier','level_modifier','delta'])
 def test_unqualified_brit_context_never_sets(device,fault):
     dev,ports=device
     if fault=='model': ports.words[58][0]=15
     if fault=='level': ports.words[58][21]+=1
-    if fault=='active': ports.status[58][1]=False
     if fault=='channel': ports.status[58][0]=1
     if fault=='modifier': ports.words[3][8:10]=[58,1]
     if fault=='model_modifier': ports.words[3][8:10]=[58,0]

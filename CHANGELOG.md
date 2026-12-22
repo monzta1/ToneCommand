@@ -27,6 +27,9 @@ Notable changes to ToneCommand. Dates are UTC.
   planner rows, without changing the table, schema, writer or admission scope.
   The synthetic streaming test uses a modeled observation clock rather than
   scheduler delays; production deadlines and deadline-negative tests stay intact.
+- Qualify the separately measured active Brit 800 context for the same two
+  preserving Gain/Mid rows. Retain the observed bypass state; no Amp engage,
+  Level, model, Store, controller or NAM permission is added.
 - Qualify preserving Gain/Mid on the bypassed Brit 800 2204 High Amp 1/A
   fixture at the exact observed -12 dB word, reusing the shared table/writer
   and normal AI stages. No automatic engage, level write, Store or NAM.

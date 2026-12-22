@@ -40,7 +40,7 @@ def test_exact_doubleverb_setting_once_and_complete_preservation(device,pid):
     'model_modifier','level_modifier','delta'])
 def test_new_fixture_does_not_inherit_other_contexts(device,fault):
     dev,ports=device
-    if fault=='model': ports.words[58][0]=14
+    if fault=='model': ports.words[58][0]=15
     if fault=='level': ports.words[58][21]+=1
     if fault=='bypass': ports.status[58][1]=True
     if fault=='channel': ports.status[58][0]=1
