@@ -1,100 +1,100 @@
 {
-  "generatedAt": "2026-12-21T08:10:31.442Z",
+  "generatedAt": "2026-12-22T08:10:30.174Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 473,
-    "deltaPct": -14.3,
+    "sessions": 497,
+    "deltaPct": -10,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 293,
-      "share": 61.7
+      "sessions": 310,
+      "share": 62.2
     },
     {
       "name": "Direct",
-      "sessions": 158,
-      "share": 33.3
+      "sessions": 164,
+      "share": 32.9
     },
     {
       "name": "AI Assistant",
       "sessions": 12,
-      "share": 2.5
+      "share": 2.4
     }
   ],
   "geography": [
     {
       "name": "United States",
-      "sessions": 59,
-      "share": 13.7
+      "sessions": 66,
+      "share": 14.5
     },
     {
       "name": "Thailand",
-      "sessions": 51,
-      "share": 11.8
+      "sessions": 54,
+      "share": 11.9
     },
     {
       "name": "Argentina",
       "sessions": 34,
-      "share": 7.9
+      "share": 7.5
     },
     {
       "name": "China",
       "sessions": 31,
-      "share": 7.2
+      "share": 6.8
     },
     {
       "name": "United Kingdom",
-      "sessions": 25,
-      "share": 5.8
+      "sessions": 26,
+      "share": 5.7
     },
     {
-      "name": "Brazil",
-      "sessions": 22,
-      "share": 5.1
+      "name": "Philippines",
+      "sessions": 25,
+      "share": 5.5
     }
   ],
   "cities": [
     {
       "name": "Bangkok, Bangkok",
-      "sessions": 19,
-      "share": 11.5
+      "sessions": 21,
+      "share": 12.2
     },
     {
       "name": "(not set)",
       "sessions": 16,
-      "share": 9.7
+      "share": 9.3
     },
     {
       "name": "Biella, Piedmont",
       "sessions": 15,
-      "share": 9.1
+      "share": 8.7
     },
     {
       "name": "Singapore",
-      "sessions": 13,
-      "share": 7.9
+      "sessions": 14,
+      "share": 8.1
     },
     {
       "name": "Beijing, Beijing",
       "sessions": 12,
-      "share": 7.3
+      "share": 7
     },
     {
       "name": "Ronda, Andalusia",
-      "sessions": 9,
-      "share": 5.5
+      "sessions": 11,
+      "share": 6.4
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 98,
+      "count": 101,
       "engagedShare": null
     }
   ],
