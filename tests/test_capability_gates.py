@@ -320,6 +320,9 @@ def _table(sim) -> list[dict]:
         ("POST", "/api/plan", {}, {"prompt": "a bit more drive"}, None),
         ("GET", "/api/tone-dir", {}, None, None),
         ("POST", "/api/tone-dir", {}, {"dir": ""}, None),
+        # #349: display numbering only; never reaches the unit.
+        ("GET", "/api/preset-numbering", {}, None, None),
+        ("POST", "/api/preset-numbering", {}, {"start": 1}, None),
         ("POST", "/api/acquire", {}, {"query": "nothing on the catalogue"}, None),
         ("GET", "/api/gift-of-tone", {}, None, None),
         ("POST", "/api/gift-of-tone/fetch", {}, {"id": "no-such-entry"}, None),

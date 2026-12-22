@@ -5103,6 +5103,40 @@ def api_tone_dir_set(body: dict):
     return {"dir": d}
 
 
+def _preset_numbering_state() -> dict:
+    from fm9 import numbering
+    return {"start": numbering.get_numbering_start(),
+            "default": numbering.DEFAULT_START,
+            # #308: the FM3 numbers from its own class, never this setting
+            "applies": device_context().kind == "fm9",
+            "shown": proto.editor_offset()}
+
+
+@app.get("/api/preset-numbering")
+def api_preset_numbering_get():
+    """#349: where the owner's FM9 starts numbering presets, 0 or 1."""
+    return _preset_numbering_state()
+
+
+@app.post("/api/preset-numbering")
+def api_preset_numbering_set(body: dict):
+    """#349: set it. Display only: every wire number, the store whitelist
+    included, is untouched, so this can never change which slots a store
+    may reach, only the number they are shown and typed under."""
+    from fm9 import numbering
+    try:
+        start = numbering.set_numbering_start(body.get("start"))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if device_context().kind == "fm9":
+        proto.set_editor_offset(start)
+        # The cached preset list carries labels made under the old numbering.
+        for s in _preset_cache["slots"] or []:
+            s["editor"] = proto.editor_number(s["number"])
+            s["label"] = proto.slot_label(s["number"])
+    return _preset_numbering_state()
+
+
 # --- Gift of Tone gallery: device gate (#156) and verified fetch (#157) ---
 
 def _connected_for_gallery() -> tuple[str | None, str]:
@@ -6562,8 +6596,17 @@ def api_copy_effects_nl(body: dict):
         return JSONResponse(
             {"error": "not a copy request; say e.g. \"copy the delay and reverb "
                       "from the Periphery tone\""}, status_code=400)
+    source = parsed["source"]
+    if source.isdigit():
+        # #349: "from preset 6" is the number FM9-Edit shows, not the wire.
+        wire = proto.wire_from_editor(int(source))
+        if wire is None:
+            return JSONResponse(
+                {"error": f"no preset is numbered {source} on this unit"},
+                status_code=400)
+        source = str(wire)
     result = api_copy_effects(CopyEffectsBody(
-        source=parsed["source"], effects=parsed["effects"],
+        source=source, effects=parsed["effects"],
         scene_aware=parsed["scene_aware"]))
     # Fold the parse back in so the UI can say what it understood.
     if isinstance(result, JSONResponse):

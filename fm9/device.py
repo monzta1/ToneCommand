@@ -40,7 +40,7 @@ def _check_preset_range(preset: int) -> None:
         raise ValueError(
             f"preset {preset} is out of range: the wire numbers presets "
             f"0-{p.PRESET_COUNT - 1}, which FM9-Edit shows as "
-            f"1-{p.PRESET_COUNT}")
+            f"{p.editor_number(0)}-{p.editor_number(p.PRESET_COUNT - 1)}")
 
 
 class NoEmptySlot(RuntimeError):
@@ -155,9 +155,10 @@ def get_store_slots() -> set[int]:
       3. a TONECOMMAND_STORE_SLOTS= line in .env at the repo root
 
     Format: "133-148" or "133,140,150-155". These are WIRE numbers, 0-511.
-    FM9-Edit and the front panel number the same slots 1-512, so "133-148"
-    here is what the editor shows as 134-149. Read the range off the wire,
-    not off the editor, or the whitelist is one slot out.
+    FM9-Edit and the front panel show them with the unit's numbering offset
+    added (1 on most units, so "133-148" is 134-149 there; 0 on some, #349).
+    The offset only changes how a slot is shown: this set never moves with
+    it. Read the range off the wire, not off the editor.
 
     DEFAULT IS EMPTY: storing is disabled until the owner designates
     disposable slots, because nobody but the owner knows what lives in
@@ -263,7 +264,8 @@ class FM9:
     #: same code, addressed with its own model byte (FM3 below).
     LABEL = "FM9"
     PORT_HINT = "fm9"
-    #: #308: what the front panel adds to a wire preset number. 1 on the FM9.
+    #: #308: what the front panel adds to a wire preset number. 1 on the FM9
+    #: unless its owner says otherwise in Settings (#349, numbering_offset).
     EDITOR_OFFSET = p.FM9_EDITOR_OFFSET
 
     #: #247: how long this handle waits for the unit to settle, as a
@@ -314,7 +316,15 @@ class FM9:
                 "zombie process is holding the MIDI port (ps aux | grep python).")
         # #308: only once the unit answered, so a failed connect to one model
         # cannot renumber the presets of another that is still in use.
-        p.set_editor_offset(self.EDITOR_OFFSET)
+        p.set_editor_offset(self.numbering_offset())
+
+    def numbering_offset(self) -> int:
+        """#349: what this unit adds to a wire number to show it. FM9 units
+        differ (some count from 0, some from 1) and the setting that decides it
+        is not yet identified, so the owner's Settings choice wins over the
+        class default."""
+        from fm9 import numbering
+        return numbering.get_numbering_start(default=self.EDITOR_OFFSET)
 
     # What the FM9 can actually answer. Every field here is backed by
     # hardware sessions, not by the manual: SysEx reads answer on the same
@@ -704,8 +714,8 @@ class FM9:
                 "storing is disabled: no store slots configured. Set "
                 "TONECOMMAND_STORE_SLOTS (env or .env), e.g. "
                 "TONECOMMAND_STORE_SLOTS=133-148 (WIRE numbers, which FM9-Edit "
-                "shows as 134-149), choosing slots on YOUR unit that are safe "
-                "to overwrite")
+                f"shows as {p.editor_number(133)}-{p.editor_number(148)}), "
+                "choosing slots on YOUR unit that are safe to overwrite")
         if slot not in allowed:
             raise PermissionError(
                 f"store to slot {p.slot_label(slot)} refused: configured store "
@@ -1686,6 +1696,10 @@ class FM3(FM9):
     MODEL = p.MODEL_FM3
     #: #308: the FM3's front panel shows wire 0 as 000 (fw 13.00).
     EDITOR_OFFSET = 0
+
+    def numbering_offset(self) -> int:
+        """#349: the FM9 numbering setting does not apply to the FM3."""
+        return self.EDITOR_OFFSET
 
     CAPABILITIES = Capabilities(
         read_path=ReadPath.DEVICE,

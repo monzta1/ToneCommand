@@ -4,6 +4,17 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Fixed
+- Preset numbers match FM9-Edit on units that count from 0 (#349). Some FM9s
+  show wire preset 3 as 003, others as 004, and the unit setting behind it is
+  not identified yet. Settings now has "Preset numbering starts at: 0 / 1"
+  (default 1, so nothing changes unless you set it). The header pill, preset
+  list, slot labels, store confirmations, install plan and "copy from preset
+  N" all follow it, and a number you type maps to the slot FM9-Edit shows
+  under it. Display only: the store whitelist stays in wire numbers and
+  allows exactly the same slots either way. The FM3 keeps its own numbering
+  (#308).
+
 ### Docs
 - The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
   JSON schema under Cursor-managed inference (#358).

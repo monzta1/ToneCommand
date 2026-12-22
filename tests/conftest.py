@@ -75,6 +75,10 @@ def isolated_env(tmp_path, monkeypatch):
     # is pinned here for every module whether the test asks or not.
     monkeypatch.setenv("TONECOMMAND_STORE_SLOTS_FILE",
                        str(tmp_path / "store_slots.json"))
+    # #349: the owner's preset numbering choice relabels every slot, so a
+    # test that sets it must never write the developer's real file.
+    monkeypatch.setenv("TONECOMMAND_PRESET_NUMBERING_FILE",
+                       str(tmp_path / "preset_numbering.json"))
     # Fourth time, same lesson, and this one hangs rather than corrupts. Tests
     # reach get_fm9(), which opens the real MIDI port when one is there. With
     # the app running and holding that port, the whole suite blocks: it ran
