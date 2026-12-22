@@ -1,8 +1,9 @@
 """Measured current-sound planning, consumed by the ordinary plan endpoint.
 
-First caller is deliberately one scalar proposal per review. Block bypass,
-scene/channel transitions and multi-action execution are not silently enabled
-by their separate component measurements. No full rig, model or Store claim.
+Each explicit caller admits one proposal per review. The separate transition
+opt-in admits measured bypass/existing scene recall; the model opt-in also
+admits the two qualified shared Amp A resets. No channel assignments,
+multi-action builds, unmeasured model choices or Store are enabled.
 """
 from copy import deepcopy
 from dataclasses import dataclass
@@ -12,6 +13,11 @@ from fm9.device import ReadOnly
 from fm9.registry import Registry
 from . import settings_map as measured
 from .settings_writer import SettingEdit, SettingsWriter
+from .current_writer import CurrentSoundWriter, TransitionEdit, BYPASS_FAMILIES
+from .model_writer import ModelCurrentWriter,ModelEdit,MODELS
+from .staged_model_writer import StagedModelWriter,SOURCES
+
+WRITER_TYPES = (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter)
 
 
 SYSTEM = ('Translate the player\'s tone request into a measured current-sound '
@@ -20,7 +26,10 @@ SYSTEM = ('Translate the player\'s tone request into a measured current-sound '
     'preset or multiple steps. Never invent state, models or controls. If the '
     'request cannot be met within this scope, ask a clear question or explain '
     'the limitation instead of claiming a full build. Do not claim listening '
-    'to audio, a measured loudness limit or exact artist reproduction.')
+    'to audio, a measured loudness limit or exact artist reproduction. '
+    'Interpret familiar player block names through the host vocabulary below. '
+    'Do not ask the player to use internal family identifiers merely because '
+    'Amp or Drive has a different registry name. The vocabulary adds no rights.')
 SCHEMA = {'type':'object','additionalProperties':False,
     'properties':{'summary':{'type':'string'},
         'clarification':{'type':['string','null']},
@@ -32,11 +41,25 @@ SCHEMA = {'type':'object','additionalProperties':False,
             'required':['kind','block','instance','param','value','reason']}}},
     'required':['summary','clarification','actions']}
 SHAPE = json.dumps(SCHEMA)
+TRANSITION_SYSTEM = SYSTEM.replace('one scalar adjustment','one measured setting, effect bypass or existing scene recall')
+TRANSITION_SCHEMA = deepcopy(SCHEMA)
+_item = TRANSITION_SCHEMA['properties']['actions']['items']
+_item['properties']['kind']['enum'] = ['set_param','set_bypass','set_scene']
+_item['properties']['block']['type'] = ['string','null']
+_item['properties']['param']['type'] = ['string','null']
+_item['properties']['value']['type'] = ['number','null']
+_item['properties']['bypassed'] = {'type':['boolean','null']}
+_item['required'].append('bypassed')
+MODEL_SCHEMA = deepcopy(TRANSITION_SCHEMA)
+_model_item = MODEL_SCHEMA['properties']['actions']['items']
+_model_item['properties']['kind']['enum'].append('set_type')
+_model_item['properties']['type_name']={'type':['string','null']}
+_model_item['required'].append('type_name')
 FIELDS = dict(kind=None, block=None, instance=1, param=None, value=None,
     bypassed=None, type_name=None, position=None, ref=None, bank=None, pedal=None, reason='')
 
 
-def proposal(actions, preset):
+def proposal(actions, preset, scene=None):
     """Strict raw admission before Action can coerce booleans or extra fields."""
     if type(actions) is not list or len(actions)!=1 or type(actions[0]) is not dict:
         raise ValueError('This initial FX3 AI caller accepts one current-sound setting per proposal')
@@ -44,12 +67,44 @@ def proposal(actions, preset):
     if set(raw)-set(FIELDS):
         raise ValueError('Unknown action fields are not supported')
     action = dict(FIELDS,**raw)
+    if action['kind']=='set_type':
+        allowed={'kind','block','instance','reason','type_name'}
+        if (type(action['instance']) is not int or action['instance']!=1
+                or type(action['block']) is not str or action['block'].lower() not in ('amp','distort')
+                or type(action['reason']) is not str or len(action['reason'])>2048
+                or any(v is not None for k,v in action.items() if k not in allowed)):
+            raise ValueError('Only one exact measured Amp1/A model reset, with no irrelevant fields')
+        edit=ModelEdit(preset,scene,action['type_name'])
+        action['block']='DISTORT'
+        return action,edit
+    if action['kind'] in ('set_bypass','set_scene'):
+        if (type(action['instance']) is not int or action['instance']!=1
+                or type(action['kind']) is not str or type(action['reason']) is not str
+                or len(action['reason'])>2048):
+            raise ValueError('One explicit instance1 measured action required')
+        allowed = {'kind','instance','reason','value'} if action['kind']=='set_scene' else {'kind','instance','reason','block','bypassed'}
+        if any(v is not None for k,v in action.items() if k not in allowed):
+            raise ValueError('Irrelevant non-null transition fields are refused')
+        if action['kind']=='set_scene':
+            edit = TransitionEdit(preset,scene,'scene',action['value'])
+        else:
+            if type(action['block']) is not str or not 1<=len(action['block'])<=64:
+                raise ValueError('Explicit existing measured effect required')
+            try:
+                family,_ = Registry().resolve_block(action['block'],1)
+            except (KeyError,ValueError) as error:
+                raise ValueError('No measured bypass support for that effect') from error
+            if family not in BYPASS_FAMILIES:
+                raise ValueError('This effect has no measured bypass support')
+            edit = TransitionEdit(preset,scene,'bypass',action['bypassed'],measured.FIXTURES[family].effect_id)
+            action['block']=family
+        return action,edit
     if (action['kind']!='set_param' or type(action['kind']) is not str
             or type(action['block']) is not str or type(action['param']) is not str
             or not 1<=len(action['block'])<=64 or not 1<=len(action['param'])<=100
             or type(action['instance']) is not int or action['instance']!=1
             or type(action['reason']) is not str or len(action['reason'])>2048):
-        raise ValueError('Only a measured setting on instance 1 is supported; no Store or transitions')
+        raise ValueError('Only measured current-sound actions on instance1 are supported; no Store')
     if any(v is not None for k,v in action.items() if k not in ('kind','block','instance','param','value','reason')):
         raise ValueError('Irrelevant non-null action fields are refused')
     reg = Registry()
@@ -72,6 +127,11 @@ def proposal(actions, preset):
 class Context:
     baseline: str
     entries: tuple
+    bypasses: tuple = ()
+    transitions: bool = False
+    models: tuple = ()
+    staged_models: bool = False
+    model_state: tuple = ()
 
     @property
     def state(self):
@@ -80,17 +140,19 @@ class Context:
 
 def inspect(dev):
     """Fresh complete observation plus measured independent scalar displays."""
-    if type(dev) is not SettingsWriter:
+    if type(dev) not in WRITER_TYPES:
         raise ReadOnly('The explicit measured settings writer must be selected')
     with dev._lock:
         dev._identity()
         initial = dev.capture().data()
+        frozen = json.dumps(initial,sort_keys=True)
         entries = []
         reg = Registry()
         for (family,pid),row in measured.PARAMS.items():
             fixture = measured.FIXTURES[family]
             blocks = [b for b in initial['status'] if b['effect_id']==fixture.effect_id]
             words = initial['bulk'].get(str(fixture.effect_id))
+            fixture = measured.scalar_fixture(family, words)
             if (len(blocks)!=1 or blocks[0]['channel']!=0 or blocks[0]['channels_supported']!=4
                     or (fixture.bypassed is not None and blocks[0]['bypassed'] is not fixture.bypassed)
                     or words is None or len(words)!=fixture.words
@@ -99,19 +161,58 @@ def inspect(dev):
                         for m in initial['modifiers'])):
                 continue
             edit = SettingEdit(initial['preset'][0],family,pid,row.dmin)
-            observed = dev._observe(edit)
-            if observed['state']!=initial:
-                raise ReadOnly('The current sound changed during planning inspection')
-            shown = observed['shown']
+            shown = dev._setting_display(edit,initial)
             lo,hi = row.dmin,row.dmax
             if row.max_delta is not None:
                 lo,hi = max(lo,shown-row.max_delta),min(hi,shown+row.max_delta)
             entries.append((family,pid,reg.spec(family,pid,1).name,row.label,shown,lo,hi,row.step))
-        if not entries:
+        bypasses=[]
+        transitions=type(dev) in (CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter)
+        if transitions:
+            for family in BYPASS_FAMILIES:
+                fixture=measured.FIXTURES[family]
+                blocks=[b for b in initial['status'] if b['effect_id']==fixture.effect_id]
+                if len(blocks)!=1:
+                    continue
+                try:
+                    observed=dev._transition_context(TransitionEdit(initial['preset'][0],initial['scene'],
+                        'bypass',not blocks[0]['bypassed'],fixture.effect_id))
+                except ReadOnly:
+                    continue
+                if observed!=initial:
+                    raise ReadOnly('The current sound changed during transition inspection')
+                bypasses.append((family,blocks[0]['bypassed']))
+        models=()
+        model_state=()
+        if type(dev) in (ModelCurrentWriter,StagedModelWriter):
+            try:
+                observed=dev._model_observe(ModelEdit(initial['preset'][0],initial['scene'],MODELS[0][1]))
+            except ReadOnly:
+                pass  # No model permission when the current fixture is unqualified.
+            else:
+                if observed['state']!=initial:
+                    raise ReadOnly('The current sound changed during model inspection')
+                models=tuple(name for _,name in MODELS)
+                names=dict(SOURCES if type(dev) is StagedModelWriter else MODELS)
+                model_state=(names[initial['bulk']['58'][0]],
+                    next(b['bypassed'] for b in initial['status'] if b['effect_id']==58),observed['level'])
+        if not entries and not transitions:
             raise ReadOnly('No measured settings match this sound; models, channels or dependencies differ')
-        if dev.capture().data()!=initial:
+        if json.dumps(dev.capture().data(),sort_keys=True)!=frozen:
             raise ReadOnly('Current sound changed during planning inspection')
-        return Context(json.dumps(initial,sort_keys=True),tuple(entries))
+        dev._identity()
+        return Context(frozen,tuple(entries),tuple(bypasses),transitions,models,type(dev) is StagedModelWriter,model_state)
+
+
+def system_for(context):
+    if context.models:
+        return TRANSITION_SYSTEM+' One qualified Amp A model reset is also available. It replaces shared A voicing and leaves the amp bypassed. Never claim a ready voiced/engaged new tone.'+(
+            ' For a changed model SEND first bypasses an active amp in the current scene; an already matching model leaves its active/bypassed state unchanged. Bypass is not audio mute.' if context.staged_models else '')
+    return TRANSITION_SYSTEM if context.transitions else SYSTEM
+
+
+def schema_for(context):
+    return MODEL_SCHEMA if context.models else TRANSITION_SCHEMA if context.transitions else SCHEMA
 
 
 def plan_note(context):
@@ -121,8 +222,40 @@ def plan_note(context):
         'controller, rename or Store in this initial consuming workflow.',
         'Other scenes sharing A share this setting. Existing bypass stays unchanged.',
         'Available settings (family / exact parameter / current / allowed range / step):']
+    labels={'DISTORT':'Amp','FUZZ':'Drive','CHORUS':'Chorus','PHASER':'Phaser',
+        'DELAY':'Delay','REVERB':'Reverb','COMP':'Compressor','GEQ':'Graphic EQ'}
+    present={e[0] for e in context.entries}|{e[0] for e in context.bypasses}
+    if context.models:present.add('DISTORT')
+    vocabulary=[f"{labels[family]} 1 / {labels[family].replace(' ','')}1/A means {family} instance 1/channel A"
+        for family in labels if family in present]
+    if vocabulary:
+        lines.insert(5,'Player vocabulary for AVAILABLE blocks only: '+ '; '.join(vocabulary)+'.')
+        if any(e[0]=='DISTORT' and e[2]=='DISTORT_DRIVE' for e in context.entries):
+            lines.insert(6,'Amp Gain means the available DISTORT_DRIVE, not the Drive pedal. Keep summaries/questions in familiar player terms.')
     for family,_,name,label,current,lo,hi,step in context.entries:
         lines.append(f'{family} / {name} ({label}) / {current:g} / {lo:g}..{hi:g} / {step:g}')
+    if context.transitions:
+        lines[1]='One measured set_param, set_bypass or set_scene action per proposal.'
+        lines[2:4]=['No add_block, reorder, model/cab selection, level, channel assignment,',
+            'controller, rename or Store. Bypass/scene SEND includes muted verification recalls.']
+        lines[4]='Scalar settings are shared by channelA. Bypass edits affect only the current scene; recall preserves all assignments.'
+        lines.append('set_bypass: existing qualified instance1 effects only; explicit bypassed boolean:')
+        lines.extend(f'{family} / currently bypassed={bypassed}' for family,bypassed in context.bypasses)
+        lines.append('set_scene: block/param/bypassed null, value integer1..8; recall an existing scene only, never build/rename one.')
+        lines.extend(f"Scene{number}: {name}" for number,name in context.state['scenes'])
+        lines.append('Scene assignments and all settings are preserved. No planning/Review mutations.')
+    if context.models:
+        lines[1]='One measured set_param, set_bypass, set_scene or Amp set_type per proposal.'
+        lines[2]=lines[2].replace('model/cab selection','cab selection')
+        lines.append('set_type: block amp, instance1, exact type_name below; value/param/bypassed null.')
+        lines.append('This replaces all Amp A voicing shared by other scenes, not a preserving knob edit. '+(
+            'For a changed model SEND first bypasses an active amp only in the current scene. Level remains; other scene assignments stay unchanged. A matching model is a no-op preserving bypass. No level writes or automatic engage.' if context.staged_models else
+            'Existing bypass and Level remain; amp stays bypassed, no automatic engage or voicing.'))
+        lines.append('SEND requires explicit shared-channel reset acknowledgement and muted verification recalls. Only these measured choices, not all catalog models:')
+        lines.extend(context.models)
+        if context.model_state:
+            name,bypassed,level=context.model_state
+            lines.append(f'Current verified Amp1/A: {name}; bypassed={bypassed}; Level={level:g} dB. Do not invent a different starting amp/state.')
     return '\n'.join(lines)
 
 
@@ -137,7 +270,17 @@ def validate(raw, context):
         return dict(summary=summary,clarification=question,actions=[])
     if raw.get('actions')==[]:
         return dict(summary=summary,clarification=question,actions=[])
-    action,edit = proposal(raw.get('actions'),context.state['preset'][0])
+    action,edit = proposal(raw.get('actions'),context.state['preset'][0],context.state['scene'])
+    if type(edit) is ModelEdit:
+        if edit.name not in context.models:
+            raise ValueError('No model reset available: prepare the measured quiet bypassed Amp A fixture first')
+        return dict(summary=summary,clarification=None,actions=[action])
+    if type(edit) is TransitionEdit:
+        if not context.transitions:
+            raise ValueError('This connection has no qualified transition caller')
+        if edit.kind=='bypass' and action['block'] not in dict(context.bypasses):
+            raise ValueError('That effect cannot be safely switched in the current measured context')
+        return dict(summary=summary,clarification=None,actions=[action])
     entries = [e for e in context.entries if e[:2]==(edit.family,edit.param_id)]
     if len(entries)!=1 or not entries[0][5]-1e-8<=edit.value<=entries[0][6]+1e-8:
         raise ValueError('Setting is unavailable or outside its measured current-sound bounds')
@@ -159,7 +302,9 @@ def plan_for(host, body, cancel=None, on_status=None):
     try:
         raw = host.planner.plan(body.prompt,
             json.dumps({'preset':context.state['preset'],'scene':context.state['scene']}),
-            plan_note(context),system=SYSTEM,shape=SHAPE,schema=deepcopy(SCHEMA),
+            plan_note(context),system=system_for(context),
+            shape=json.dumps(schema_for(context)),
+            schema=deepcopy(schema_for(context)),
             validate=lambda reply:validate(reply,context))
     finally:
         host._settings_lock.release()
@@ -183,6 +328,6 @@ def plan_for(host, body, cancel=None, on_status=None):
     result.update(ticket,afx3_edit=True,afx3_ticket=deepcopy(ticket),
         device=dict(preset=dict(number=ticket['expected_preset'],name=context.state['preset'][1]),
             scene=dict(number=ticket['expected_scene'])),
-        values={result['actions'][0]['param']:ticket['change']['before']},
+        values={result['actions'][0]['param']:ticket['change']['before']} if result['actions'][0]['param'] else {},
         cab_selection=None,whole_rig=False,request=body.prompt)
     return result
