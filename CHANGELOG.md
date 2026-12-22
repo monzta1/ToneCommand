@@ -68,6 +68,10 @@ Notable changes to ToneCommand. Dates are UTC.
   Axe-Edit comparison on 10 December.
 - Record the measured Axe-Fx III settings vocabulary and fixture conditions
   for shared planning and preservation. This data-only table enables no writes.
+### Tests
+- Synchronize queued Gig Lock tests at actual lock entry instead of assuming
+  a request reaches the device lock within 0.3 seconds. Refusal assertions and
+  production locking remain unchanged.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers
