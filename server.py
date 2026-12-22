@@ -4946,8 +4946,14 @@ def run_action(fm9: DeviceAdapter, a: Action) -> dict:
                     s["name"] = stored[1]
                     s["empty"] = proto.is_empty_slot_name(stored[1])
                     break
-        return {"ok": ok,
-                "detail": f"stored to slot {int(a.value)}: {stored[1] if stored else '?'}"}
+        backup = getattr(fm9, "last_store_backup", None)
+        out = {"ok": ok,
+               "detail": f"stored to slot {int(a.value)}: {stored[1] if stored else '?'}"}
+        if backup is not None:
+            # #350: say what was replaced and where the copy went.
+            out["backup"] = backup.to_dict()
+            out["detail"] += f" (replaced: {backup.line})"
+        return out
     if a.kind == "set_scene":
         scene_no = int(a.value) if a.value is not None else int(a.instance)
         got = fm9.set_scene(scene_no)
@@ -6211,6 +6217,7 @@ def api_install(body: dict):
         except Exception as e:
             return JSONResponse({"error": str(e)}, status_code=500)
     read_back = loaded[1] if loaded else None
+    backup = getattr(fm9, "last_store_backup", None)
     ok = bool(read_back and not proto.is_empty_slot_name(read_back)
               and read_back.strip() == pf.name.strip())
     if ok:
@@ -6222,13 +6229,75 @@ def api_install(body: dict):
                     s["empty"] = False
     return {"ok": ok, "installed": pf.name, "read_back": read_back,
             "slot": slot, "label": proto.slot_label(slot),
+            "backup": backup.to_dict() if backup is not None else None,
             "detail": (f"slot {proto.slot_label(slot)} loaded as "
-                       f"{read_back!r}: verified" if ok else
+                       f"{read_back!r}: verified"
+                       + (f". Replaced: {backup.line}" if backup is not None else "")
+                       if ok else
                        f"install FAILED: slot {proto.slot_label(slot)} loaded "
                        f"as {read_back!r}, not {pf.name!r}. The preset body "
                        "did not land. This preset-file write path does not "
                        "work on this firmware yet; nothing here is trustworthy "
                        "until it is captured from FM9-Edit")}
+
+
+@app.get("/api/backups")
+def api_backups(slot: int | None = None):
+    """#350: the copies taken before stores, newest first (one slot's, when
+    `slot` is given). Read from disk only; nothing reaches the unit."""
+    from fm9 import slot_backup
+    base = slot_backup.base_for(_fm9) if _fm9 is not None else slot_backup.root()
+    return {"backups": slot_backup.list_backups(slot, base),
+            "dir": str(base)}
+
+
+class RestoreBody(BaseModel):
+    slot: int
+    path: str | None = None     # one of /api/backups' paths; default: newest
+
+
+@app.post("/api/backups/restore")
+def api_backups_restore(body: RestoreBody):
+    """#350: store a slot's most recent backup (or the one named) back into
+    that slot. A FLASH WRITE through install_preset: gig lock, the store
+    whitelist, and a fresh backup of what is there now, exactly as for any
+    install; done is claimed only after the slot loads under that name."""
+    from fm9 import slot_backup
+    if _gig_mode["on"]:
+        return JSONResponse(
+            {"error": "GIG LOCK is on: refusing a flash write."},
+            status_code=423)
+    with _lock:
+        if _gig_mode["on"]:
+            return _gig_came_on()
+        try:
+            fm9 = get_fm9()
+            require_capability(fm9, "install_preset")
+            res = slot_backup.restore(fm9, body.slot, body.path)
+            loaded = fm9.select_preset(body.slot)
+        except FileNotFoundError as e:
+            return JSONResponse({"error": str(e)}, status_code=404)
+        except PermissionError as e:
+            return JSONResponse({"error": str(e)}, status_code=403)
+        except presetfile.PresetFileError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+        except FM9NotFound:
+            drop_fm9()
+            return JSONResponse({"error": "FM9 not connected"},
+                                status_code=503)
+        except CapabilityDeclined:
+            raise
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=500)
+    read_back = loaded[1] if loaded else None
+    res["read_back"] = read_back
+    res["ok"] = bool(read_back and read_back.strip() == res["restored"].strip())
+    res["detail"] = (f"slot {res['label']} restored from {res['from']} and "
+                     f"loaded as {read_back!r}" if res["ok"] else
+                     f"restore FAILED: slot {res['label']} loaded as "
+                     f"{read_back!r}, not {res['restored']!r}")
+    _preset_cache["slots"] = None
+    return res
 
 
 @app.get("/api/store-slots")
@@ -6829,12 +6898,18 @@ def api_compose(body: ComposeBody):
     with _lock:
         if _gig_mode["on"]:
             return _gig_came_on()
+        fm9 = None
         try:
             fm9 = get_fm9()
             # The rename in step 4 is gated and comes after two stores, so
             # it is checked here, before any source is even selected.
             if body.name:
                 require_capability(fm9, "rename_preset")
+            # #350: back the target up before anything is sent; the first
+            # store to it uses this backup, and a failed one stops here.
+            backup = None
+            if body.store and hasattr(fm9, "backup_before_store"):
+                backup = fm9.backup_before_store(body.target)
             # 1. Read every source we need, read-only, caching by slot.
             snaps: dict = {}
 
@@ -6872,6 +6947,8 @@ def api_compose(body: ComposeBody):
             if body.store:
                 fm9.store_preset(body.target)
             final = fm9.current_preset()
+        except PermissionError as e:
+            return JSONResponse({"error": str(e)}, status_code=403)
         except FM9NotFound:
             drop_fm9()
             return JSONResponse({"error": "the FM9 is not answering"},
@@ -6880,12 +6957,16 @@ def api_compose(body: ComposeBody):
             raise
         except Exception as e:
             return JSONResponse({"error": str(e)}, status_code=500)
+        finally:
+            if fm9 is not None and hasattr(fm9, "discard_pending_backup"):
+                fm9.discard_pending_backup()
     _preset_cache["slots"] = None            # a slot's name/contents changed
     return {"ok": all(not x["failed"] for x in took),
             "target": {"number": body.target,
                        "editor": proto.editor_number(body.target),
                        "name": final[1] if final else None},
             "base": snaps[base_num].get("preset_name") if base_num is not None else None,
+            "backup": backup.to_dict() if backup is not None else None,
             "took": took}
 
 

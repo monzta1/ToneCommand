@@ -313,6 +313,25 @@ def build_store_preset(preset_number: int) -> list[int]:
     ])
 
 
+#: Read a STORED preset's complete dump (#350). The unit answers with the
+#: 0x77 header, 0x78 chunks and 0x79 footer that fm9.presetfile parses.
+#: A read: nothing is written. Adapted from FracTone (MIT,
+#: GreyManSoftware/fractone, FractalSysExCodec.CreateStoredPresetRequest);
+#: not yet confirmed on this project's own unit.
+FN_STORED_PRESET_READ = 0x03
+
+
+def build_get_stored_preset(preset_number: int) -> list[int]:
+    """fn 0x03 [hi septet, lo septet]: ask for a stored preset's dump.
+
+    Big-endian septets, the same order as the dump header's preset field.
+    """
+    if not 0 <= preset_number < PRESET_COUNT:
+        raise ValueError(f"preset {preset_number} is out of range 0-{PRESET_COUNT - 1}")
+    return envelope(FN_STORED_PRESET_READ,
+                    [(preset_number >> 7) & 0x7F, preset_number & 0x7F])
+
+
 # --- grid protocol (community, FM9 6 rows x 14 cols) ---
 
 GRID_ROWS = 6

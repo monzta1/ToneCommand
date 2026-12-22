@@ -352,6 +352,9 @@ def _table(sim) -> list[dict]:
         # After the two installs: parsing clears the pending file.
         ("POST", "/api/install/parse", {},
          {"data": base64.b64encode(b"not a preset file").decode()}, None),
+        # #350: listing reads disk only; a restore is an install, gated.
+        ("GET", "/api/backups", {}, None, None),
+        ("POST", "/api/backups/restore", {}, {"slot": 138}, "installs_files"),
         ("GET", "/api/store-slots", {}, None, None),
         ("POST", "/api/store-slots", {}, {"spec": "133-148", "preview": True}, None),
         ("GET", "/api/presets", {}, None, None),
@@ -716,8 +719,8 @@ def test_audit_counts_are_reported_honestly():
     blocks = _except_exception_blocks(ast.parse(SERVER.read_text(encoding="utf-8")))
     reraised = sum(1 for _h, before, _b in blocks.values()
                    if _handles_decline_first(before))
-    assert len(blocks) == 100         # #340: the connector password move at startup
-    assert reraised == 38
+    assert len(blocks) == 101         # #350: the backup restore route
+    assert reraised == 39
     assert len(blocks) - reraised == 62
 
 
@@ -906,7 +909,8 @@ def test_invariant_2_firmware_and_bootloader_are_unreachable_by_construction():
         FM9.guard.check(0x7D)
     with pytest.raises(BrickGuardRefusal):
         FM9.guard.check(0x7F)
-    allowed = FM9.SENDABLE_FNS | FM9.install_guard.kinds | FM9.cab_guard.kinds
+    allowed = (FM9.SENDABLE_FNS | FM9.install_guard.kinds | FM9.cab_guard.kinds
+               | FM9.dump_read_guard.kinds)        # #350: the backup read
 
     rec = _full_accepting_run()
     fns = {list(m.data)[4] for m in rec.wire

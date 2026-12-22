@@ -4,6 +4,22 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Added
+- Every store to an FM9 preset slot backs the slot up first (#350): store,
+  install, gallery install, rename, clear, compose and restore. The slot's
+  complete dump is read from the unit (fn 0x03, answered with the
+  0x77/0x78/0x79 stream), written to
+  `~/.tonecommand/backups/<date>/<wire>-<name>.syx` and parsed back from disk
+  before the store goes ahead. If the backup cannot be taken the store is
+  refused and nothing is sent; an `<EMPTY>` slot needs no backup. Results
+  say what was replaced and where the copy went. `GET /api/backups` lists
+  the copies and `POST /api/backups/restore` stores a slot's newest (or a
+  named) backup back through the same whitelist, backing up first again.
+  The read request has its own send guard; the main allowlist, the store
+  whitelist and the never-brick guard are unchanged. The fn 0x03 read is
+  adapted from FracTone (MIT) and is not yet confirmed on this project's
+  own unit; `tools/read_slot_dump.py` exercises it read-only.
+
 ### Docs
 - The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
   JSON schema under Cursor-managed inference (#358).

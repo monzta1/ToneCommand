@@ -106,6 +106,13 @@ FM9_ONLY = {
     "find_donor_slot": (
         "cloning a proven binding is an FM9 remedy for FM9 bindings coming "
         "out reversed or dead. A device without that failure has no donor."),
+    "backup_before_store": (
+        "#350: reads a stored preset's dump (fn 0x03) so the slot can be "
+        "backed up before a store. Routes reach it through hasattr, so a "
+        "device without a dump read stores as before."),
+    "discard_pending_backup": (
+        "#350: drops a backup held by backup_before_store when the store it "
+        "was taken for did not happen. FM9-only for the same reason."),
 }
 
 # The one function allowed to touch private device internals at all.

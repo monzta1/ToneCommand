@@ -101,6 +101,9 @@ def isolated_env(tmp_path, monkeypatch):
                              "replace fm9.gallery._download with a fake")
     monkeypatch.setattr(gallery, "_download", _no_network)
     monkeypatch.setenv("TONECOMMAND_CACHE_DIR", str(tmp_path / "cache"))
+    # #350: every store now backs the slot up first. Those copies land in
+    # tmp_path, never in the developer's ~/.tonecommand/backups.
+    monkeypatch.setenv("TONECOMMAND_BACKUP_DIR", str(tmp_path / "backups"))
     for name in ("PLANNER_BACKEND", "PLANNER_BASE_URL", "PLANNER_MODEL",
                  "PLANNER_API_KEY", "PLANNER_TIMEOUT", "PLANNER_MAX_TOKENS",
                  "GROK_CLI_MODEL", "ANTHROPIC_API_KEY",

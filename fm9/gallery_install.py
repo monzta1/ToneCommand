@@ -277,6 +277,23 @@ def execute(pl: Plan, fm9: Any) -> dict:
     repointed and read back there, then ONE store to the chosen whitelisted
     slot, verified by loading the slot and reading its name. Stops at the
     first failure with what landed."""
+    # #350: back the destination up before anything is sent (cabs included),
+    # so a backup that cannot be taken stops the install with nothing landed.
+    prep = getattr(fm9, "backup_before_store", None)
+    backup = prep(pl.store_slot) if prep else None
+    try:
+        out = _execute(pl, fm9)
+    except BaseException:
+        # A held backup must not outlive the store it was taken for.
+        discard = getattr(fm9, "discard_pending_backup", None)
+        if discard:
+            discard()
+        raise
+    out["backup"] = _backup_dict(fm9, backup)
+    return out
+
+
+def _execute(pl: Plan, fm9: Any) -> dict:
     landed_cabs: list[dict] = []
     for c in pl.cabs:
         if c.kept:
@@ -307,3 +324,9 @@ def execute(pl: Plan, fm9: Any) -> dict:
             "store_slot": pl.store_slot, "store_label": store_label,
             "preset": pf.name, "read_back": read_back, "cabs": landed_cabs,
             "repointed": changes, "notes": pl.notes, "replaced": pl.replaced}
+
+
+def _backup_dict(fm9: Any, taken) -> dict | None:
+    """#350: what the store replaced and where the copy is, for the result."""
+    got = getattr(fm9, "last_store_backup", None) or taken
+    return got.to_dict() if got is not None and hasattr(got, "to_dict") else None

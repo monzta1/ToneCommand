@@ -8,8 +8,10 @@ ERASING
 
 This is the second irreversible operation in the product, and unlike the first
 it destroys rather than overwrites: a store replaces a preset with the one you
-are holding, and this replaces it with nothing. There is no undo, no snapshot,
-and no copy kept anywhere. Treat every line here as load-bearing.
+are holding, and this replaces it with nothing. There is no undo and no
+snapshot. Since #350 the store underneath backs the slot up to
+the backups folder first and refuses if it cannot, so a copy exists to
+restore from; treat every line here as load-bearing all the same.
 
 WHAT AN EMPTY SLOT ACTUALLY IS
 
@@ -74,9 +76,29 @@ def describe(dev, slot: int) -> dict:
             "ghost": got.ghost, "empty": got.empty}
 
 
+def _hold_backup(dev, slot: int):
+    """#350: back `slot` up BEFORE the first write of a clear or rename, so a
+    backup that fails stops it with nothing sent (it raises). The store at
+    the end uses this backup instead of reading the slot again."""
+    prep = getattr(dev, "backup_before_store", None)
+    return prep(slot) if prep else None
+
+
+def _drop_backup(dev) -> None:
+    discard = getattr(dev, "discard_pending_backup", None)
+    if discard:
+        discard()
+
+
+def _backup_of(dev, held) -> dict | None:
+    got = getattr(dev, "last_store_backup", None) or held
+    return got.to_dict() if got is not None and hasattr(got, "to_dict") else None
+
+
 def clear(dev, slot: int) -> dict:
     """Empty a preset slot permanently. Returns a report; raises PermissionError
-    only from the store whitelist, which is the caller's to surface.
+    from the store whitelist or a failed backup, which is the caller's to
+    surface.
     """
     before = describe(dev, slot)
     if not before["ok"]:
@@ -85,7 +107,7 @@ def clear(dev, slot: int) -> dict:
         return {"ok": False, "slot": slot, "label": before["label"],
                 "detail": f"slot {before['label']} already reads <EMPTY>; "
                           f"nothing to clear"}
-
+    held = _hold_backup(dev, slot)
     steps = [f"clearing {before['label']}: {before['name']!r}"]
     landed = dev.select_preset(slot)
     time.sleep(SETTLE * 2)
@@ -93,6 +115,7 @@ def clear(dev, slot: int) -> dict:
     # or program change would leave someone else's preset in the buffer and
     # this would then clear THAT one, permanently. Confirm the unit agrees.
     if landed is None or landed[0] != slot:
+        _drop_backup(dev)
         return {"ok": False, "slot": slot, "label": before["label"],
                 "steps": steps,
                 "detail": (f"refusing to clear: asked for {before['label']} "
@@ -129,14 +152,17 @@ def clear(dev, slot: int) -> dict:
     steps.append(f"reloaded: name {after.get('name')!r}, "
                  f"{len(grid_after)} grid cells")
 
+    backup = _backup_of(dev, held)
     return {
         "ok": ok, "slot": slot, "label": before["label"],
-        "was": before["name"], "steps": steps,
+        "was": before["name"], "steps": steps, "backup": backup,
         "name": after.get("name"), "ghost": after.get("ghost"),
         "cells": len(grid_after),
         "detail": (f"{before['label']} is now empty. It read "
-                   f"{before['name']!r}; that preset is gone and there is no "
-                   f"copy of it here."
+                   f"{before['name']!r}; that preset is gone from the unit"
+                   + (f". Backed up first: {backup['path']}"
+                      if backup and backup.get("path") else
+                      " and there is no copy of it here.")
                    if ok else
                    f"clear did not take: after a reload the slot reads "
                    f"{after.get('name')!r} with {len(grid_after)} grid cells. "
@@ -170,6 +196,7 @@ def rename(dev, slot: int, new_name: str) -> dict:
         return {"ok": False, "slot": slot, "label": before["label"],
                 "detail": f"{before['label']} is already called {name!r}"}
 
+    held = _hold_backup(dev, slot)
     steps = [f"renaming {before['label']}: {before['name']!r} -> {name!r}"]
     landed = dev.select_preset(slot)
     time.sleep(SETTLE * 2)
@@ -177,6 +204,7 @@ def rename(dev, slot: int, new_name: str) -> dict:
     # else's preset in the buffer, and the store below would then write it
     # over this slot under the new name.
     if landed is None or landed[0] != slot:
+        _drop_backup(dev)
         return {"ok": False, "slot": slot, "label": before["label"],
                 "steps": steps,
                 "detail": (f"refusing to rename: asked for {before['label']} "
@@ -197,6 +225,7 @@ def rename(dev, slot: int, new_name: str) -> dict:
     steps.append(f"reloaded: name {after.get('name')!r}")
     return {"ok": ok, "slot": slot, "label": before["label"],
             "was": before["name"], "name": after.get("name"), "steps": steps,
+            "backup": _backup_of(dev, held),
             "detail": (f"{before['label']} is now {name!r}"
                        if ok else
                        f"rename did not take: after a reload the slot reads "

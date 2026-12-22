@@ -81,7 +81,8 @@ def _copy_buffer(buf: dict) -> dict:
     """
     out = {}
     for k, v in buf.items():
-        if k in ("number", "name", "tempo"):
+        if k in ("number", "name", "tempo", "dump"):
+            # "dump" is tuples all the way down (#350): immutable, so shared.
             out[k] = v
         elif k == "scene_names":
             out[k] = dict(v)
@@ -155,6 +156,60 @@ def _default_preset(number: int, reg: Registry) -> dict:
         "modifiers": {s: [0] * 25 for s in range(1, 33)},   # all-zero slots!
         "tempo": 120,
     }
+
+
+def _name_chunk(name: str) -> tuple:
+    """One chunk payload (2-byte discriminator + 1024 packed words) carrying
+    the 0xAA55 magic and `name`, the minimum presetfile.parse accepts."""
+    from fm9 import presetfile
+    words = [0] * 1024
+    words[presetfile.NAME_MAGIC_WORD] = presetfile.NAME_MAGIC
+    raw = name.encode("ascii", "replace")[:32]
+    for i in range(presetfile.NAME_MAX_WORDS):
+        lo = raw[2 * i] if 2 * i < len(raw) else 0
+        hi = raw[2 * i + 1] if 2 * i + 1 < len(raw) else 0
+        words[presetfile.NAME_FIRST_WORD + i] = lo | (hi << 8)
+    body = [0, 0]
+    for w in words:
+        body += [w & 0x7F, (w >> 7) & 0x7F, (w >> 14) & 0x03]
+    return tuple(body)
+
+
+def _fold_footer(chunks) -> tuple:
+    fold = 0
+    for c in chunks:
+        for i in range((len(c) - 2) // 3):
+            o = 2 + 3 * i
+            fold ^= (c[o] | (c[o + 1] << 7) | (c[o + 2] << 14)) & 0xFFFF
+    return (fold & 0x7F, (fold >> 7) & 0x7F, (fold >> 14) & 0x03)
+
+
+def _renamed_dump(dump, name: str):
+    """The stored dump with its embedded name replaced, footer refolded."""
+    from fm9 import presetfile
+    chunks, _footer = dump
+    frames = [p.envelope(0x77, [0x7F, 0x7F, 0x00, 0x40, 0x00]),
+              *[p.envelope(0x78, list(c)) for c in chunks],
+              p.envelope(0x79, list(_footer))]
+    pf = presetfile.PresetFile(frames=frames, model=p.MODEL_FM9,
+                               source_slot=0x3FFF, name="")
+    out = presetfile.set_name(pf, name)
+    return (tuple(tuple(f[6:-2]) for f in out.frames[1:-1]),
+            tuple(out.frames[-1][6:-2]))
+
+
+def sim_dump_frames(slot: int, preset: dict, model: int = p.MODEL_FM9) -> list:
+    """What the simulated unit sends for fn 0x03 on `slot` (#350)."""
+    dump = preset.get("dump")
+    if dump is None:
+        chunks = (_name_chunk(preset.get("name") or ""),)
+        footer = _fold_footer(chunks)
+    else:
+        chunks, footer = dump
+    return [p.envelope(0x77, [(slot >> 7) & 0x7F, slot & 0x7F, 0x00, 0x40, 0x00],
+                       model=model),
+            *[p.envelope(0x78, list(c), model=model) for c in chunks],
+            p.envelope(0x79, list(footer), model=model)]
 
 
 GLOBAL_EID = 1        # system settings, effect id 1 (#66)
@@ -272,10 +327,45 @@ class SimFM9Core:
         # buffer to a slot. Stamp the installed name onto the buffer, which
         # is already a complete preset dict.
         self.st.buffer["name"] = "".join(chars).rstrip()
+        # #350: keep the received body, so a stored preset reads back (fn
+        # 0x03) byte for byte. Tuples: shared, never mutated, by snapshots.
+        self.st.buffer["dump"] = (tuple(tuple(c) for c in pending["chunks"]),
+                                  tuple(b))
         self.undecoded.add(
             "preset install (0x77/0x78/0x79 to edit buffer, then store) is "
             "not hardware-verified; verify the loaded preset on a real unit")
         return [p.envelope(0x64, [0x79, 0x00, 0x0A])]
+
+    # ---- #350: stored-preset dump read (fn 0x03) ------------------------
+    # The unit answers a request for a stored preset with the same 0x77 /
+    # 0x78 / 0x79 stream a preset file holds, header naming the preset. A
+    # preset that arrived as a dump reads back as exactly that body (renamed
+    # if it was renamed since); any other preset reads back as a one-chunk
+    # body carrying its name. Parameter edits are not modelled in the body.
+    #: Test hook: None answers; "silent" answers nothing; "garbage" sends a
+    #: dump whose chunk fails its checksum; "truncated" stops before the
+    #: footer; "wrong_slot" sends a header naming another preset.
+    dump_fault = None
+
+    def _fn_03(self, b):
+        if len(b) < 2:
+            return []
+        slot = ((b[0] & 0x7F) << 7) | (b[1] & 0x7F)
+        fault = self.dump_fault
+        if fault == "silent" or not 0 <= slot < p.PRESET_COUNT:
+            return []
+        preset = self.st.presets.get(slot)
+        if preset is None:
+            self.st._load(slot)
+            preset = self.st.presets[slot]
+        frames = sim_dump_frames(slot if fault != "wrong_slot" else slot ^ 1,
+                                 preset, self.model)
+        if fault == "garbage":
+            frames[1] = list(frames[1])
+            frames[1][-2] ^= 0x01
+        if fault == "truncated":
+            frames = frames[:-1]
+        return frames
 
     # ---- user-cab (IR) install and read-back (0x19, 0x7A/0x7B/0x7C) ------
     # The write head's index layout and the per-frame ack are the captured
@@ -483,6 +573,9 @@ class SimFM9Core:
             # back with trailing spaces stripped (#246, 2026-10-09). Scene names
             # are not measured, so they stay as sent.
             self.st.buffer["name"] = self._unpack_name(b)[:31].rstrip()
+            if self.st.buffer.get("dump") is not None:
+                self.st.buffer["dump"] = _renamed_dump(self.st.buffer["dump"],
+                                                       self.st.buffer["name"])
             return []
         if sub == (0x2B, 0x00):
             self.st.buffer["scene_names"][b[4] + 1] = self._unpack_name(b)
@@ -793,6 +886,9 @@ def SimFM9(registry: Registry | None = None) -> FM9:
     outp = _SimOut(core, inp)
     dev = FM9(registry=core.st.reg, ports=(inp, outp))
     dev.sim_core = core   # exposed for test assertions
+    # #350: a simulator's backups never mix with a real unit's: they go to
+    # a folder the real listing does not read.
+    dev.backup_subdir = "sim"
     # #162: the sim plays captures through an in-memory store, so Epic I's
     # intake and build work is testable before the FM9 has a NAM protocol.
     from fm9.captures import CaptureStore

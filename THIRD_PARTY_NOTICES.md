@@ -337,3 +337,20 @@ and every frame it relies on was then checked on a real One.
 
 ToneX, ToneX One and TONEX are trademarks of IK Multimedia. ToneCommand is
 not affiliated with or endorsed by IK Multimedia.
+
+---
+
+## FracTone (GreyManSoftware)
+
+- Repository: https://github.com/GreyManSoftware/fractone
+- License: MIT
+- Copyright (c) 2026 GreyManSoftware
+
+Source of the **stored-preset read** used to back a slot up before a store
+(#350): the fn 0x03 request with the preset number as two big-endian
+septets (`FractalSysExCodec.CreateStoredPresetRequest`), answered with the
+0x77/0x78/0x79 dump, and the retry policy of `Fm9StoredPresetReader`
+(five attempts, at most two timeouts, pauses doubling from 250 ms capped at
+2 s, frames before the last header dropped). Re-implemented in Python in
+`fm9/protocol.py` and `fm9/device.py`; no code copied verbatim. Its
+`backupBeforeStore` safeguard was the model for the feature.

@@ -206,6 +206,11 @@
    "disposition": "re-raises CapabilityDeclined: wraps install_preset, behind installs_files"
   },
   {
+   "function": "api_backups_restore",
+   "ordinal": 1,
+   "disposition": "re-raises CapabilityDeclined: wraps slot_backup.restore, which reaches install_preset, behind installs_files (#350)"
+  },
+  {
    "function": "api_set_store_slots",
    "ordinal": 1,
    "disposition": "unreachable: parse_store_slots; no device handle in the try body"

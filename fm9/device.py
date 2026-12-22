@@ -434,6 +434,27 @@ class FM9:
     #: gets its own guard here too, keeping the main surface untouched.
     cab_guard = sysex_guard("FM9-cab-install",
                             frozenset({0x19, 0x7A, 0x7B, 0x7C}))
+    #: #350: the stored-preset READ request (fn 0x03), reachable only through
+    #: read_preset_dump, which backs a slot up before a store. A read: the
+    #: unit answers with the slot's 0x77/0x78/0x79 dump and nothing is
+    #: written. Its own guard, so the main surface stays exactly as narrow.
+    dump_read_guard = sysex_guard("FM9-preset-read",
+                                  frozenset({p.FN_STORED_PRESET_READ}))
+    #: How long one dump read waits for the footer, and how often it tries
+    #: (FracTone's reader: 5 attempts, at most 2 of them timeouts, pauses
+    #: doubling from 250 ms capped at 2 s).
+    dump_read_timeout: float = 3.0
+    dump_read_attempts: int = 5
+    #: A folder under fm9.slot_backup.root() for this handle's backups, or
+    #: None for the root itself (a real unit). The simulator sets "sim".
+    backup_subdir = None
+    #: What the last store replaced (fm9.slot_backup.StoreBackup), for the
+    #: caller's result line.
+    last_store_backup = None
+    #: A backup taken ahead of a store by backup_before_store: (slot, backup,
+    #: monotonic time). Consumed by the next store to that slot.
+    _pending_backup = None
+    PENDING_BACKUP_MAX_AGE = 600.0
 
     def _send(self, frame: list[int]):
         if len(frame) > 5 and frame[0] == 0xF0:
@@ -694,10 +715,162 @@ class FM9:
         _settle(self, 1.0)
         return True
 
+    # --- #350: back up the destination before every store ---
+
+    def _collect_dump(self, frame: list[int], timeout: float):
+        """Send one fn 0x03 request; return (frames, problem).
+
+        frames is the dump from its last header through the footer, or None
+        when no complete dump arrived. Unsolicited frames are ignored, and a
+        second header restarts the dump (the tail of an earlier one)."""
+        self._drain()
+        self.dump_read_guard.check(frame[5])
+        self.outp.send(mido.Message("sysex", data=frame[1:-1]))
+        frames: list[list[int]] = []
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            for msg in self.inp.iter_pending():
+                if msg.type != "sysex":
+                    continue
+                d = list(msg.data)
+                if len(d) < 5 or tuple(d[:3]) != p.MFR:
+                    continue
+                fn = d[4]
+                if fn == 0x77:
+                    frames = [[0xF0, *d, 0xF7]]
+                elif fn == 0x78 and frames:
+                    frames.append([0xF0, *d, 0xF7])
+                elif fn == 0x79 and frames:
+                    frames.append([0xF0, *d, 0xF7])
+                    return frames, ""
+                else:
+                    nack = p.parse_multipurpose(d)
+                    if nack is not None and nack[0] == frame[5] and nack[1] != 0x00:
+                        code = nack[1]
+                        return None, ("the unit rejected the read: " +
+                                      RESULT_CODES.get(code, f"result 0x{code:02X}"))
+                    continue
+                deadline = max(deadline, time.time() + 1.0)   # still flowing
+            _settle(self, 0.005)
+        if not frames:
+            return None, "no reply"
+        return None, f"header and {len(frames) - 1} chunk(s), no footer"
+
+    def read_preset_dump(self, preset: int) -> bytes:
+        """A stored preset's complete dump, as .syx bytes, read WITHOUT
+        selecting it (fn 0x03). Raises BackupFailed when no complete, valid
+        dump for exactly this preset arrives after the retries."""
+        from fm9 import presetfile
+        from fm9.slot_backup import BackupFailed
+        _check_preset_range(preset)
+        frame = p.build_get_stored_preset(preset)
+        problem, timeouts, attempt = "", 0, 0
+        for attempt in range(1, self.dump_read_attempts + 1):
+            frames, problem = self._collect_dump(frame, self.dump_read_timeout)
+            if frames is None:
+                if problem.startswith("the unit rejected"):
+                    break                   # a refusal does not get better
+                timeouts += 1
+            else:
+                raw = bytes(b for f in frames for b in f)
+                try:
+                    pf = presetfile.parse(raw)
+                except presetfile.PresetFileError as e:
+                    problem = f"the dump did not parse: {e}"
+                else:
+                    if pf.source_slot == preset:
+                        return raw
+                    problem = (f"the dump's header names preset "
+                               f"{pf.source_slot}, not {preset}")
+            if timeouts >= 2 or attempt == self.dump_read_attempts:
+                break
+            _settle(self, min(0.25 * (2 ** (attempt - 1)), 2.0))
+        raise BackupFailed(
+            f"could not read preset {p.slot_label(preset)} from the unit "
+            f"after {attempt} attempt(s) (last: {problem})")
+
+    def _check_store_slot(self, slot: int) -> None:
+        allowed = get_store_slots()
+        if not allowed:
+            raise PermissionError(
+                "storing is disabled: no store slots configured. Set "
+                "TONECOMMAND_STORE_SLOTS (env or .env) with slots on YOUR "
+                "unit that are safe to overwrite")
+        if slot not in allowed:
+            raise PermissionError(
+                f"store to slot {p.slot_label(slot)} refused: configured store "
+                f"slots are {p.slot_set_label(allowed)}")
+
+    def backup_before_store(self, slot: int):
+        """Back up `slot` now, ahead of a store to it, and hold the backup
+        for that store. Callers that change the edit buffer before storing
+        (gallery install, rename, clear, compose) call this FIRST, so a
+        backup that fails stops them before anything is sent at all.
+
+        Returns a fm9.slot_backup.StoreBackup. Raises BackupFailed (nothing
+        was sent) when the slot holds a preset that could not be read,
+        written and verified; an <EMPTY> slot needs no backup.
+        """
+        from fm9 import slot_backup
+        self._check_store_slot(slot)
+        _check_preset_range(slot)
+        got = self.slot_name(slot) or self.slot_name(slot)
+        if got is None:
+            raise slot_backup.BackupFailed(
+                f"store to slot {p.slot_label(slot)} refused: the slot did not "
+                "answer a name query, so it could not be backed up. Nothing "
+                "was sent.")
+        if got.empty:
+            backup = slot_backup.StoreBackup(slot, None, True, None)
+        else:
+            try:
+                raw = self.read_preset_dump(slot)
+                path = slot_backup.save(slot, got.name, raw,
+                                        slot_backup.base_for(self))
+            except (slot_backup.BackupFailed, OSError) as e:
+                raise slot_backup.BackupFailed(
+                    f"store to slot {p.slot_label(slot)} refused: could not back "
+                    f"up {got.name!r} first ({e}). Nothing was sent.") from e
+            backup = slot_backup.StoreBackup(slot, got.name, False, str(path))
+        self._pending_backup = (slot, backup, time.monotonic())
+        return backup
+
+    def discard_pending_backup(self) -> None:
+        self._pending_backup = None
+
+    def _backup_for_store(self, slot: int):
+        """The backup a store to `slot` is about to rely on: the one taken
+        ahead by backup_before_store when it is for this slot and fresh,
+        otherwise a new one. Consumed either way."""
+        held = self._pending_backup
+        self._pending_backup = None
+        if held is not None and held[0] == slot and \
+                time.monotonic() - held[2] <= self.PENDING_BACKUP_MAX_AGE \
+                and self._still_holds(held[1]):
+            backup = held[1]
+        else:
+            self.backup_before_store(slot)
+            backup = self._pending_backup[1]
+            self._pending_backup = None
+        self.last_store_backup = backup
+        return backup
+
+    def _still_holds(self, backup) -> bool:
+        """The slot still reads as it did when `backup` was taken. A held
+        backup is used only if nothing (the front panel, FM9-Edit) stored to
+        the slot in between, judged by the name it reads now."""
+        got = self.slot_name(backup.slot)
+        if got is None:
+            return False
+        if backup.empty:
+            return got.empty
+        return not got.empty and got.name == backup.replaced
+
     def store_preset(self, slot: int):
         """Persist the working buffer to a preset slot. Only slots the user
         has designated via TONECOMMAND_STORE_SLOTS; refuses everything else,
-        and refuses everything when nothing is configured."""
+        and refuses everything when nothing is configured. The slot is
+        backed up first (#350); a store whose backup fails sends nothing."""
         allowed = get_store_slots()
         if not allowed:
             raise PermissionError(
@@ -710,6 +883,8 @@ class FM9:
             raise PermissionError(
                 f"store to slot {p.slot_label(slot)} refused: configured store "
                 f"slots are {p.slot_set_label(allowed)}")
+        self.last_store_backup = None
+        self._backup_for_store(slot)        # raises, nothing sent, on failure
         self._drain()
         self._send(p.build_store_preset(slot))
         _settle(self, 1.5)
@@ -773,6 +948,10 @@ class FM9:
             raise PermissionError(
                 f"install to slot {p.slot_label(slot)} refused: configured "
                 f"store slots are {p.slot_set_label(allowed)}")
+        from fm9 import presetfile
+        presetfile.parse(raw)               # a bad file is refused before the backup read
+        self.last_store_backup = None
+        self._backup_for_store(slot)        # before the buffer is touched (#350)
         pf = self.load_preset_buffer(raw, name)
         self._send(p.build_store_preset(slot))   # fn 0x01 sub 0x26, allowed
         _settle(self, 1.5)                     # let flash settle before reads
@@ -1942,6 +2121,7 @@ class FM3(FM9):
     set_tempo = _refuse
     rename_preset = rename_scene = store_preset = send_preset_file = _refuse
     load_preset_buffer = install_preset = _refuse
+    backup_before_store = read_preset_dump = _refuse
     install_user_cab = install_user_cab_slot = install_user_cab_at = _refuse
     install_capture = remove_capture = _refuse
     place_block = splice_block = connect_cells = reorder_block = _refuse
