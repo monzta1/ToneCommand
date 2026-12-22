@@ -73,6 +73,12 @@ writing), sign in, then set `PLANNER_BACKEND=grok`. Its replies are
 constrained to the planner's JSON schema, which the Claude CLI path cannot
 do. Verified against grok 1.0.5.
 
+For now this needs the **1.x** Grok CLI, which that install command fetched
+when last checked. The 2.x CLI routes both Cursor and Grok sign-ins through
+Cursor-managed inference, which refuses the JSON schema, so planning fails
+with "outputSchema (--json-schema) does not apply to Cursor-managed
+inference". Support for 2.x is tracked in #358.
+
 ## Using the ChatGPT subscription you already pay for
 
 Choose **ChatGPT subscription** and click **SHOW ME HOW**. Each

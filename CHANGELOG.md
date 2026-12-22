@@ -4,6 +4,10 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Docs
+- The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
+  JSON schema under Cursor-managed inference (#358).
+
 ## 1.6.10 (2026-12-15)
 
 ### Fixed
