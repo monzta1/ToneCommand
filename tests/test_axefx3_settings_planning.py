@@ -59,7 +59,7 @@ def test_no_partial_admission_and_clarification_never_authorizes_actions(context
 
 
 @pytest.fixture
-def live_host(monkeypatch):
+def live_host(monkeypatch,axefx3_observation_clock):
     monkeypatch.setattr('fm9.midi_transport.open_ports',lambda *a,**k:pytest.fail('No real MIDI'))
     monkeypatch.setattr(writer.time,'sleep',lambda _:None)
     for flag in ('TONECOMMAND_AXEFX3_REVIEWED_AMP','TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5'):

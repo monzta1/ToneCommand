@@ -2929,8 +2929,8 @@ def api_state():
             # #212: the page offers no sound-changing control for this device.
             snap["read_only"] = device_context().kind in ("fm3", "axefx3")
             if device_context().kind == 'axefx3':
-                from devices.axefx3.settings_writer import SettingsWriter
-                if type(adapter) is SettingsWriter:
+                from devices.axefx3.settings_planning import WRITER_TYPES
+                if type(adapter) in WRITER_TYPES:
                     snap['ai_current_sound'] = True
                     snap['read_only_reason'] = ('Manual controls stay read-only. Use the request field for one '
                         'measured current-sound adjustment through Review/Confirm/Send. No Store.')
@@ -3810,8 +3810,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     # its context (FM3_PLAN_NOTE) and validate_action refuses anything else
     # before Review, in words.
     if kind == "axefx3":
-        from devices.axefx3.settings_writer import SettingsWriter
-        if type(device_context().adapter) is SettingsWriter:
+        from devices.axefx3.settings_planning import WRITER_TYPES
+        if type(device_context().adapter) in WRITER_TYPES:
             from devices.axefx3.settings_planning import plan_for as iii_plan_for
             import sys as _iii_sys
             try:
@@ -8358,12 +8358,12 @@ def _chat_context() -> str:
     if _profile["loaded"]:
         return rigprofile.as_state_text(_profile["loaded"])
     if device_context().kind == 'axefx3':
-        from devices.axefx3.settings_writer import SettingsWriter
-        if type(device_context().adapter) is SettingsWriter:
+        from devices.axefx3.settings_planning import WRITER_TYPES
+        if type(device_context().adapter) in WRITER_TYPES:
             from devices.axefx3 import settings_planning as iii_planning
             with _lock:
                 context = iii_planning.inspect(device_context().adapter)
-            return iii_planning.SYSTEM + '\n' + iii_planning.plan_note(context)
+            return iii_planning.system_for(context) + '\n' + iii_planning.plan_note(context)
     with _lock:
         try:
             snap = snapshot(get_fm9())

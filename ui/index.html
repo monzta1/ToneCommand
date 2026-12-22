@@ -8973,6 +8973,11 @@ function renderPlanCards(plan, filter) {
         esc(plainActionIssue(m, !!errs.length))}</div>`).join('');
     const setParam = a.kind === 'set_param';
     const named = a.kind === 'set_device_param';
+    // The reviewed III reset has an independently observed source model.
+    // Render that server-owned preview, never an inferred FM9 type value.
+    const change = plan.afx3_ticket?.change || plan.change;
+    const modelReview = plan.afx3_edit && plan.actions.length === 1
+      && a.kind === 'set_type' && change?.model_reset ? change : null;
     const meta = setParam ? (lastParams || {})[a.param] : null;
     // Never the hardcoded 'FM9': with another device selected every row of the
     // review claimed its change was going to an FM9.
@@ -8987,13 +8992,13 @@ function renderPlanCards(plan, filter) {
       ? ((lastState && lastState.device_params) || [])
           .find(r => String(r.name).toUpperCase() === String(a.param).toUpperCase())
       : null;
-    const beforeRaw = setParam
+    const beforeRaw = modelReview ? modelReview.before : setParam
       ? ((plan.values || {})[a.param] ?? (lastState.values || {})[a.param])
       : (namedNow ? namedNow.value : null);
     const before = beforeRaw === undefined || beforeRaw === null ? 'Not read' : beforeRaw;
     // Both branches are model- or device-originated strings. Escape here,
     // once, before either enters the review table.
-    const after = setParam ? esc(String(a.value))
+    const after = modelReview ? esc(String(modelReview.after)) : setParam ? esc(String(a.value))
       : named ? esc(String(a.type_name != null ? a.type_name : a.value))
       : esc(describe(a));
     // Inline editing: a numeric set_param with a published range becomes a
