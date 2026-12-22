@@ -9,7 +9,7 @@ The opt-in Axe-Fx III current-sound planner uses its measured settings table
 and preserving writer through the existing reviewed-edit stages. The first
 caller admits one scalar change; a separate transition opt-in admits one
 measured bypass or existing scene recall. Generic execution stays read-only.
-This slice measures server.py at 9472 lines; native acceptance is recorded per
+This slice measures server.py at 9,472 lines; native acceptance is recorded per
 source/runtime, not inferred from earlier component evidence.
 
 A further explicit model profile reuses that owner and the same stages for
