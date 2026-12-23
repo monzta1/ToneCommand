@@ -9,6 +9,13 @@ Notable changes to ToneCommand. Dates are UTC.
   No new model, bypass, level, scene, Store or unmuted-monitoring permission.
   Native SET/readback, independent Axe-Edit and exact restoration evidence
   is recorded in docs/AFX3-ACTIVE-REVERB.md.
+### CI
+- The macOS jobs (cli, and py314 on macOS) run and report but no longer
+  block the required `tests` check, while GitHub's hosted macOS arm64
+  runners are short of capacity and leave jobs unassigned. Linux, Windows,
+  Python 3.11 and 3.14 still gate. Temporary: macOS goes back in the gate
+  once GitHub's capacity notice is gone.
+
 - Add an opt-in, read-only Axe-Fx III modifier-label observer. Complete-state
   observations bracket passive Source/Auto Engage/channel-scope text requests.
   No default adapter, writer admission, route, controller SET or Store changes.
