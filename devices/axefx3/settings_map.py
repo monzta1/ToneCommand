@@ -73,7 +73,7 @@ FIXTURES = MappingProxyType({
     'PHASER': Fixture(90, 144, 'Digital Mono', ((0, 0),), _FORK+'5', bypassed=None),
     'DELAY': Fixture(70, 356, 'Digital Mono', ((0, 0), (1, 0), (9, 0)),
         _FORK+'14', protected_modifiers=(9,), display_checks=((9, 'NONE'),)),
-    'REVERB': Fixture(66, 284, 'Room: Small Room', ((0, 0),), _FORK+'17'),
+    'REVERB': Fixture(66, 284, 'Room: Small Room', ((0, 0),), _FORK+'17', bypassed=None),
     'COMP': Fixture(46, 148, 'Modern VCA Compressor', ((12, 0), (6, 0), (16, 0)),
         _FORK+'19', protected_modifiers=(6, 16)),
     'GEQ': Fixture(50, 80, '10 Band Variable Q', ((15, 4),), _FORK+'21'),

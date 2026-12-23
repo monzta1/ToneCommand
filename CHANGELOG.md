@@ -4,6 +4,11 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+- Allow existing Small Room Reverb 1/A Time and Mix adjustments while the
+  effect is active, retaining bypassed support and the same exact MK2 profile.
+  No new model, bypass, level, scene, Store or unmuted-monitoring permission.
+  Native SET/readback, independent Axe-Edit and exact restoration evidence
+  is recorded in docs/AFX3-ACTIVE-REVERB.md.
 ### CI
 - The macOS jobs (cli, and py314 on macOS) run and report but no longer
   block the required `tests` check, while GitHub's hosted macOS arm64
