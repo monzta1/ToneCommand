@@ -40,10 +40,10 @@ def test_the_default_is_one_so_no_current_owner_sees_a_change():
 
 
 def test_the_setting_is_kept_in_the_isolated_file():
-    assert "preset_numbering.json" in (ROOT / ".gitignore").read_text()
+    assert "preset_numbering.json" in (ROOT / ".gitignore").read_text(encoding="utf-8")
     numbering.set_numbering_start(0)
     assert numbering.get_numbering_start() == 0
-    assert numbering.numbering_path().read_text().strip() == '{"start": 0}'
+    assert numbering.numbering_path().read_text(encoding="utf-8").strip() == '{"start": 0}'
 
 
 @pytest.mark.parametrize("bad", [2, -1, "0", None, True, 0.5])
@@ -55,7 +55,7 @@ def test_only_zero_or_one_is_accepted(bad):
 
 @pytest.mark.parametrize("raw", ["not json", '{"start": 7}', '{"start": true}', "[]"])
 def test_a_damaged_file_reads_as_the_default(raw):
-    numbering.numbering_path().write_text(raw)
+    numbering.numbering_path().write_text(raw, encoding="utf-8")
     assert numbering.get_numbering_start() == 1
 
 
