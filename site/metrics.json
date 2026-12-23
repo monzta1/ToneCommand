@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-22T08:10:30.174Z",
+  "generatedAt": "2026-12-23T08:10:30.117Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 497,
-    "deltaPct": -10,
+    "sessions": 508,
+    "deltaPct": -8,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 310,
-      "share": 62.2
+      "sessions": 315,
+      "share": 62.1
     },
     {
       "name": "Direct",
-      "sessions": 164,
+      "sessions": 167,
       "share": 32.9
     },
     {
@@ -30,71 +30,71 @@
   "geography": [
     {
       "name": "United States",
-      "sessions": 66,
-      "share": 14.5
+      "sessions": 68,
+      "share": 14.6
     },
     {
       "name": "Thailand",
       "sessions": 54,
-      "share": 11.9
+      "share": 11.6
     },
     {
       "name": "Argentina",
       "sessions": 34,
-      "share": 7.5
+      "share": 7.3
     },
     {
       "name": "China",
       "sessions": 31,
-      "share": 6.8
+      "share": 6.7
     },
     {
       "name": "United Kingdom",
       "sessions": 26,
-      "share": 5.7
+      "share": 5.6
     },
     {
       "name": "Philippines",
       "sessions": 25,
-      "share": 5.5
+      "share": 5.4
     }
   ],
   "cities": [
     {
       "name": "Bangkok, Bangkok",
       "sessions": 21,
-      "share": 12.2
+      "share": 11.7
     },
     {
       "name": "(not set)",
-      "sessions": 16,
-      "share": 9.3
+      "sessions": 17,
+      "share": 9.5
     },
     {
       "name": "Biella, Piedmont",
-      "sessions": 15,
-      "share": 8.7
+      "sessions": 16,
+      "share": 8.9
     },
     {
       "name": "Singapore",
       "sessions": 14,
-      "share": 8.1
+      "share": 7.8
     },
     {
       "name": "Beijing, Beijing",
       "sessions": 12,
-      "share": 7
+      "share": 6.7
     },
     {
       "name": "Ronda, Andalusia",
-      "sessions": 11,
-      "share": 6.4
+      "sessions": 12,
+      "share": 6.7
     }
   ],
   "events": [
     {
       "name": "file_download",
-      "count": 101,
+      "count": 103,
       "engagedShare": null
     }
   ],
