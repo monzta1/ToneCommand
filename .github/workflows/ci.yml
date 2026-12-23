@@ -85,8 +85,11 @@ jobs:
     # (stdin, encodings, the command-line limit) differs by OS. The macOS app
     # is the main install, so its subprocess paths run on macOS too; the
     # whole suite stays on Linux and Windows.
+    # Advisory while macOS hosted runners are short of capacity (see
+    # py314-macos): it runs and reports, but the gate does not wait on it.
     name: cli (macos-latest)
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -109,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -122,6 +125,27 @@ jobs:
         run: pytest tests/ -q -n auto
       - name: Transport, hardware pass and CLI tests (Windows, macOS)
         if: runner.os != 'Linux'
+        run: pytest tests/test_midi_transport.py tests/test_transport_pass.py tests/test_cli_stdin.py -q
+        env:
+          TONECOMMAND_SIM: "1"
+
+  py314-macos:
+    # The macOS leg of py314, split out so it can be advisory while GitHub's
+    # hosted macOS arm64 runners are short of capacity ("The job was not
+    # acquired by Runner of type hosted even after multiple attempts",
+    # December 2026). It still runs and reports; the gate does not wait on it.
+    # Fold it back into py314's matrix once that notice is gone.
+    name: py314 (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install with prebuilt wheels only
+        run: 'pip install --only-binary=:all: -e ".[dev]"'
+      - name: Transport, hardware pass and CLI tests (macOS)
         run: pytest tests/test_midi_transport.py tests/test_transport_pass.py tests/test_cli_stdin.py -q
         env:
           TONECOMMAND_SIM: "1"
@@ -147,15 +171,17 @@ jobs:
     # job reports as "suite (...)", which branch protection would wait for
     # forever. This gate fails unless every shard on every OS and both
     # accounts passed. A cancelled or skipped job is not coverage.
-    needs: [suite, account, cli, py311, py314]
+    # The macOS jobs (cli, py314-macos) are advisory for now: GitHub's hosted
+    # macOS arm64 capacity left them unassigned for days in December 2026.
+    # Put cli back in needs and the checks below once that is resolved.
+    needs: [suite, account, py311, py314]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every shard, both accounts, the macOS CLI paths, Python 3.11 and 3.14 passed
+      - name: Every shard, both accounts, Python 3.11 and 3.14 (Linux, Windows) passed
         run: |
-          echo "suite: ${{ needs.suite.result }}; account: ${{ needs.account.result }}; cli: ${{ needs.cli.result }}; py311: ${{ needs.py311.result }}; py314: ${{ needs.py314.result }}"
+          echo "suite: ${{ needs.suite.result }}; account: ${{ needs.account.result }}; py311: ${{ needs.py311.result }}; py314: ${{ needs.py314.result }}"
           test "${{ needs.suite.result }}" = "success"
           test "${{ needs.account.result }}" = "success"
-          test "${{ needs.cli.result }}" = "success"
           test "${{ needs.py311.result }}" = "success"
           test "${{ needs.py314.result }}" = "success"
