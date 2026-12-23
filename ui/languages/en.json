@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "catalog_version": "1.5.16-lang.2",
-  "catalog_sha256": "9cdf251e540dd7eb195e9ddc2fbf177528ed338d3bb75aa356e62021eeff9ae1",
+  "catalog_sha256": "d6a585e24b6f13e208bdca3c3aeed498907dcb5eb4e41e443b7c3faa55c292b7",
   "locale": "en",
   "name": "English",
   "translations": {
@@ -338,6 +338,7 @@
     "Mark I - 512 presets": "Mark I - 512 presets",
     "Mark II - 1024 presets": "Mark II - 1024 presets",
     "Marshall Plexi": "Marshall Plexi",
+    "Match how FM9-Edit numbers your presets.": "Match how FM9-Edit numbers your presets.",
     "Measured AMP/CAB test chain: existing/default models retained, no model or IR selection.": "Measured AMP/CAB test chain: existing/default models retained, no model or IR selection.",
     "Measured AMP/CAB test chain: scene 1/A only. Models are retained and reserve blocks stay bypassed. No new controllers.": "Measured AMP/CAB test chain: scene 1/A only. Models are retained and reserve blocks stay bypassed. No new controllers.",
     "Mid": "Mid",
@@ -424,6 +425,7 @@
     "Preserve": "Preserve",
     "Preserve (new: Off)": "Preserve (new: Off)",
     "Preset names are read from the Fractal; this switches nothing.": "Preset names are read from the Fractal; this switches nothing.",
+    "Preset numbering starts at": "Preset numbering starts at",
     "Preset {{v0}}: {{v1}} -> {{v2}}. Permanent. Nothing stored yet. {{v3}}": "Preset {{v0}}: {{v1}} -> {{v2}}. Permanent. Nothing stored yet. {{v3}}",
     "Press Enter. Nothing changes on your amp until you say go. Drop pictures or .nam here.": "Press Enter. Nothing changes on your amp until you say go. Drop pictures or .nam here.",
     "Previous answer, not resent:\n": "Previous answer, not resent:\n",
@@ -673,6 +675,8 @@
     "Which scenes should change? Other scene settings remain protected.": "Which scenes should change? Other scene settings remain protected.",
     "Why this advice? Amp direction and possible effects": "Why this advice? Amp direction and possible effects",
     "Wire numbers (139 here = 140 on screen). List only slots you can spare.": "Wire numbers (139 here = 140 on screen). List only slots you can spare.",
+    "Wire numbers (with numbering from 1, 139 here = 140 on screen). List only slots you can spare.": "Wire numbers (with numbering from 1, 139 here = 140 on screen). List only slots you can spare.",
+    "Wire numbers, 0-511: FM9-Edit shows each one plus your preset numbering start, so with numbering from 1, 139 here is 140 on screen. Changing the numbering never changes which slots are allowed. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.": "Wire numbers, 0-511: FM9-Edit shows each one plus your preset numbering start, so with numbering from 1, 139 here is 140 on screen. Changing the numbering never changes which slots are allowed. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.",
     "Wire numbers, 0-511: the FM9 and FM9-Edit show these same slots as 1-512, so 139 here is 140 on screen. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.": "Wire numbers, 0-511: the FM9 and FM9-Edit show these same slots as 1-512, so 139 here is 140 on screen. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.",
     "Working...": "Working...",
     "Workspace identity unavailable; check your start script.": "Workspace identity unavailable; check your start script.",
@@ -834,6 +838,7 @@
     "Transmission was not verified. Keep external audio muted and inspect the device before continuing.",
     "UNSAVED CHANGES",
     "Use a desktop window at least 1180 pixels wide to review the proposal and hardware confirmation safely.",
+    "Wire numbers, 0-511: FM9-Edit shows each one plus your preset numbering start, so with numbering from 1, 139 here is 140 on screen. Changing the numbering never changes which slots are allowed. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.",
     "{{v0}} NAM bytes verified. No preset stored; audio remains muted."
   ]
 }

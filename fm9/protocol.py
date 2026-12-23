@@ -522,14 +522,18 @@ def parse_multipurpose(data: list[int]) -> tuple[int, int] | None:
 NAME_FIELD_LEN = 32
 EMPTY_SLOT_NAME = "<EMPTY>"     # the FM9's own marker for an unused slot
 
-# The wire numbers presets 0..511. FM9-Edit and the unit's front panel number
-# the same 512 slots 1..512, so anything a human reads needs +1. Verified on
+# The wire numbers presets 0..511. FM9-Edit and the unit's front panel usually
+# number the same 512 slots 1..512, so anything a human reads needs +1. On this
 # hardware: wire 0 is '59 Bassguy', which FM9-Edit lists as 001, and a chain
 # built at wire 386 appears in FM9-Edit as 387.
 #
 # #308: the FM3 does not. Its front panel shows wire 0 as 000 (fw 13.00, a
 # tester's unit), so the offset belongs to the connected device. The device
-# handle sets it when it connects (FM9.EDITOR_OFFSET); 1 until then.
+# handle sets it when it connects (FM9.numbering_offset()); 1 until then.
+#
+# #349: nor does every FM9. One (fw 11.00, FM9-Edit 1.03.22) shows wire 3 as
+# 003. The unit setting behind it is not identified, so the FM9's offset is
+# the owner's choice in Settings (fm9/numbering.py), 1 when never set.
 PRESET_COUNT = 512
 FM9_EDITOR_OFFSET = 1
 _editor_offset = FM9_EDITOR_OFFSET
@@ -550,6 +554,16 @@ def editor_offset() -> int:
 def editor_number(wire_preset: int) -> int:
     """Wire preset number as the connected unit's front panel shows it."""
     return wire_preset + _editor_offset
+
+
+def wire_from_editor(editor: int) -> int | None:
+    """#349: a preset number as a person typed it (what FM9-Edit and the
+    front panel show) -> the wire number, or None when no slot has it.
+
+    The one place a person's number is turned back into a wire number, so
+    it always agrees with editor_number and slot_label."""
+    wire = int(editor) - _editor_offset
+    return wire if 0 <= wire < PRESET_COUNT else None
 
 
 def slot_label(wire_preset: int) -> str:

@@ -4,6 +4,19 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Fixed
+- Preset numbers match FM9-Edit on units that count from 0 (#349). Some FM9s
+  show wire preset 3 as 003, others as 004, and the unit setting behind it is
+  not identified yet. Settings now has "Preset numbering starts at: 0 / 1"
+  (default 1, so nothing changes unless you set it). The header pill, preset
+  list, slot labels, store confirmations, install plan and "copy from preset
+  N" all follow it, and a number you type maps to the slot FM9-Edit shows
+  under it. Display only: the store whitelist stays in wire numbers and
+  allows exactly the same slots either way. The FM3 keeps its own numbering
+  (#308). Behaviour change: "copy from preset 6" used to mean wire 6 (shown
+  as 007 at the default); it now means the preset shown as 006. A digit
+  source sent straight to /api/copy-effects is still a wire number. Changing
+  the setting closes an open install plan instead of re-mapping its numbers.
 - Allow existing Small Room Reverb 1/A Time and Mix adjustments while the
   effect is active, retaining bypassed support and the same exact MK2 profile.
   No new model, bypass, level, scene, Store or unmuted-monitoring permission.

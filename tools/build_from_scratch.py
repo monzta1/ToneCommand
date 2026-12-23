@@ -52,7 +52,9 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slot", type=int, default=None,
                     help="build here (WIRE number 0-511, which FM9-Edit shows "
-                         "as 1-512); must be empty, or the run refuses")
+                         "as 1-512, or as 0-511 when the preset numbering "
+                         "setting starts at 0); must be empty, or the run "
+                         "refuses")
     ap.add_argument("--range", type=int, nargs=2, metavar=("START", "END"),
                     default=[0, 511],
                     help="wire slots to search (default 0 511)")

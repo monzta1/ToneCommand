@@ -4173,6 +4173,19 @@
         <div class="hint">Takes effect next plan. Keys stay on this machine.</div>
       </div>
 
+      <div class="console" data-nofold data-label="PRESET NUMBERING">
+        <div class="hint" style="margin:0 0 9px">Match how FM9-Edit numbers your presets.</div>
+        <div class="saverow">
+          <label for="numstart">Preset numbering starts at</label>
+          <select id="numstart">
+            <option value="1">1</option>
+            <option value="0">0</option>
+          </select>
+          <button id="numstartsave">SET</button>
+        </div>
+        <div class="hint" id="numstartout"></div>
+      </div>
+
       <div class="console" data-nofold data-label="SAFETY &middot; ALLOWED STORE SLOTS">
         <div class="hint" style="margin:0 0 9px" id="slotsrc"></div>
         <div class="saverow">
@@ -4188,8 +4201,8 @@
           <button class="eg" data-eg="">none</button>
         </div>
         <div class="hint"
-             title="Wire numbers, 0-511: the FM9 and FM9-Edit show these same slots as 1-512, so 139 here is 140 on screen. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.">
-          Wire numbers (139 here = 140 on screen). List only slots you can spare.</div>
+             title="Wire numbers, 0-511: FM9-Edit shows each one plus your preset numbering start, so with numbering from 1, 139 here is 140 on screen. Changing the numbering never changes which slots are allowed. This is the only guard against overwriting a preset you cannot get back, so list only slots you can spare. 'none' switches storing off.">
+          Wire numbers (with numbering from 1, 139 here = 140 on screen). List only slots you can spare.</div>
       </div>
 
       <div class="console" data-nofold data-label="TONE LIBRARY FOLDER">
@@ -6392,7 +6405,7 @@ $('saveslot').addEventListener('change', updateSaveButton);
 
 // Erasing a slot. The only operation here that destroys rather than
 // overwrites, so it asks twice and the second one has to be typed: the wire
-// number and the number every screen shows differ by one, and a clear aimed
+// number and the number every screen shows can differ (#349), and a clear aimed
 // one slot off cannot be taken back.
 $('newname').addEventListener('input', updateSaveButton);
 
@@ -7283,7 +7296,8 @@ async function refresh() {
     }
     setRigOff(false);
     // the label carries both numbers: the wire number this tool sends and the
-    // one the front panel and FM9-Edit show, which differ by one
+    // one the front panel and FM9-Edit show, which differ by the unit's
+    // numbering offset (0 or 1, #349)
     if (s.preset && s.preset.number !== currentPresetNumber) {
       currentPresetNumber = s.preset.number;
       // keep the popover's highlight honest if the preset changed on the unit
@@ -10125,6 +10139,21 @@ async function runAxeChange(url) {
   renderChat();
 }
 
+// #349: what the connected unit adds to a wire number to show it. The live
+// preset carries both numbers, so the unit's own answer wins (an FM3 counts
+// from 0 whatever the FM9 setting says); before it is read, the server's
+// offset for the connected unit, and only then the FM9 setting.
+function editorOffset() {
+  const p = lastState && lastState.preset;
+  if (p && p.editor != null && p.number != null) return p.editor - p.number;
+  return presetNumberingShown != null ? presetNumberingShown : presetNumberingStart;
+}
+// A preset number as a person typed it -> the wire number, or null.
+function wireFromEditor(editor) {
+  const wire = Number(editor) - editorOffset();
+  return Number.isInteger(wire) && wire >= 0 && wire <= 511 ? wire : null;
+}
+
 function renderAcquirePlan(d) {
   const box = $('installfound');
   box.hidden = false;
@@ -10139,7 +10168,7 @@ function renderAcquirePlan(d) {
       <div class="acqrow" data-i="${i}">
         <label><input type="checkbox" class="acqsel" checked> <b>${esc(r.pr.name)}</b></label>
         <span class="hint" style="margin:0">to preset</span>
-        <input class="acqdest" type="number" min="1" max="512" value="${r.editor}">
+        <input class="acqdest" type="number" min="${editorOffset()}" max="${511 + editorOffset()}" value="${r.editor}">
         <span class="acqover hint" style="margin:0"></span>
       </div>`).join('')}
       ${(d.cabs || []).length ? `
@@ -10161,11 +10190,12 @@ function renderAcquirePlan(d) {
       const on = row.querySelector('.acqsel').checked;
       const editor = Number(row.querySelector('.acqdest').value);
       rows[i].sel = on; rows[i].editor = editor;
-      const cur = (allSlots.find(s => s.number === editor - 1) || {}).name || '';
+      const cur = (allSlots.find(s => s.number === wireFromEditor(editor)) || {}).name || '';
       row.querySelector('.acqover').textContent =
         (on && cur && !/^<EMPTY>/.test(cur)) ? `over "${cur}"` : '';
       row.style.opacity = on ? '1' : '0.45';
-      if (on && editor >= 1) chosen.push({...rows[i]});
+      if (on && row.querySelector('.acqdest').value !== ''
+          && wireFromEditor(editor) != null) chosen.push({...rows[i]});
     });
     const cabsChecked = $('acqcabs') && $('acqcabs').checked;
     const cabN = cabsChecked ? (d.cabs || []).length : 0;
@@ -10193,7 +10223,7 @@ function renderAcquirePlan(d) {
     for (const c of chosen) {
       const res = await (await fetch('/api/install', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({hash: c.pr.hash, slot: c.editor - 1,
+        body: JSON.stringify({hash: c.pr.hash, slot: wireFromEditor(c.editor),
                               name: c.pr.name})})).json();
       if (res.ok) { noteSlotName(res.slot, res.installed);
                     done.push(`${res.installed} -> preset ${c.editor}`); }
@@ -10210,7 +10240,7 @@ function renderAcquirePlan(d) {
         cd.ok ? cabOk++ : cabBad++;
       }
     }
-    if (done.length) gotoPreset(chosen[0].editor - 1, true);   // load the first
+    if (done.length) gotoPreset(wireFromEditor(chosen[0].editor), true);   // load the first
     chatNote(`Installed ${done.length} of ${chosen.length}: ${done.join('; ')}.`
       + (failed.length ? ` Failed: ${failed.join('; ')}.` : '')
       + (cabOk || cabBad ? ` Cabs: ${cabOk} ok${cabBad ? ', ' + cabBad + ' failed' : ''}.` : '')
@@ -13119,6 +13149,44 @@ loadAiSettings();
     if ($('tonedir')) $('tonedir').value = d.dir || '';
   } catch (e) { /* optional */ }
 })();
+// #349: some FM9 units number presets from 0, some from 1, and the unit
+// setting behind it is not identified, so the owner says which. Only how a
+// number is shown and typed changes: wire numbers and the store list do not.
+let presetNumberingStart = 1;
+let presetNumberingShown = null;
+function showNumbering(d) {
+  presetNumberingStart = d.start;
+  presetNumberingShown = Number.isInteger(d.shown) ? d.shown : null;
+  $('numstart').value = String(d.start);
+  $('numstartout').textContent = d.applies
+    ? `Wire preset 0 shows as ${String(d.start).padStart(3, '0')}.`
+    : `Saved for the FM9 (wire 0 shows as ${String(d.start).padStart(3, '0')}). The connected unit numbers its own presets.`;
+}
+(async () => {
+  try { showNumbering(await (await fetch('/api/preset-numbering')).json()); }
+  catch (e) { /* the default, 1, stays */ }
+})();
+$('numstartsave').onclick = async () => {
+  const r = await fetch('/api/preset-numbering', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({start: Number($('numstart').value)})});
+  const d = await r.json();
+  if (d.error) { $('numstartout').textContent = d.error; return; }
+  showNumbering(d);
+  log(`preset numbering now starts at ${d.start}`, 'ok');
+  // An open install plan holds numbers typed under the old numbering; close
+  // it rather than re-map them to different slots.
+  const plan = $('installfound');
+  if (plan && !plan.hidden) {
+    plan.hidden = true;
+    plan.innerHTML = '';
+    log('install plan closed: numbering changed, open it again', 'warn');
+  }
+  await loadPresets(false);
+  await loadSlotSpec();
+  await loadSaveSlots(false);
+  refresh();
+};
 if ($('tonedirsave')) $('tonedirsave').onclick = async () => {
   const r = await fetch('/api/tone-dir', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
