@@ -1,89 +1,89 @@
 {
-  "generatedAt": "2026-12-27T08:10:29.890Z",
+  "generatedAt": "2026-12-28T08:10:29.966Z",
   "period": {
     "label": "December 2026 so far",
     "start": "2026-12-01",
     "end": "2026-12-31"
   },
   "headline": {
-    "sessions": 558,
-    "deltaPct": 1.1,
+    "sessions": 584,
+    "deltaPct": 5.8,
     "comparison": "vs November 2026"
   },
   "channels": [
     {
       "name": "Organic Search",
-      "sessions": 351,
-      "share": 62.9
+      "sessions": 376,
+      "share": 64.1
     },
     {
       "name": "Direct",
-      "sessions": 177,
-      "share": 31.7
+      "sessions": 179,
+      "share": 30.5
     },
     {
       "name": "AI Assistant",
       "sessions": 13,
-      "share": 2.3
+      "share": 2.2
     }
   ],
   "geography": [
     {
       "name": "United States",
       "sessions": 74,
-      "share": 14.5
+      "share": 13.8
     },
     {
       "name": "Thailand",
-      "sessions": 57,
+      "sessions": 60,
       "share": 11.2
     },
     {
       "name": "Argentina",
       "sessions": 36,
-      "share": 7.1
+      "share": 6.7
     },
     {
       "name": "China",
       "sessions": 35,
-      "share": 6.9
+      "share": 6.5
     },
     {
       "name": "Philippines",
-      "sessions": 29,
-      "share": 5.7
+      "sessions": 32,
+      "share": 6
     },
     {
       "name": "Spain",
-      "sessions": 29,
-      "share": 5.7
+      "sessions": 30,
+      "share": 5.6
     }
   ],
   "cities": [
     {
       "name": "Bangkok, Bangkok",
       "sessions": 21,
-      "share": 11.1
+      "share": 10.9
     },
     {
       "name": "(not set)",
       "sessions": 19,
-      "share": 10
+      "share": 9.9
     },
     {
       "name": "Biella, Piedmont",
       "sessions": 16,
-      "share": 8.4
+      "share": 8.3
     },
     {
       "name": "Ronda, Andalusia",
       "sessions": 16,
-      "share": 8.4
+      "share": 8.3
     },
     {
       "name": "Singapore",
       "sessions": 14,
-      "share": 7.4
+      "share": 7.3
     },
     {
       "name": "Beijing, Beijing",
@@ -94,7 +94,7 @@
   "events": [
     {
       "name": "file_download",
-      "count": 112,
+      "count": 117,
       "engagedShare": null
     }
   ],
