@@ -11,6 +11,11 @@ Notable changes to ToneCommand. Dates are UTC.
   Store or MK1 promotion. Existing explicit profiles and mute requirement stay.
 - Add active/bypassed restoration, no-op/zero, preflight/display/uncertainty
   and ordinary planner/Review/SEND regression cases. Native proof is separate.
+- Record exact-source MK2 native active edits, independent editor comparisons
+  and complete explicit restoration. Keep real-provider acceptance distinct.
+- Use the existing reader-only packet clock for the synchronous existing-scalar
+  fake fixture; assert native writer/review/scene clocks stay real. Production
+  timeouts and all negative/security checks are unchanged.
 
 ### Optional three-setting Amp/Delay/Reverb proposal
 - Add a separate mutually exclusive caller for up to three distinct already
