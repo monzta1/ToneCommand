@@ -1,5 +1,14 @@
 # Architecture
 
+## Active Chorus scalar context,31 December2026
+
+The existing Analog Stereo Chorus1/A scalar fixture can retain either observed
+bypass state. No new transport, setting, model, bypass/level/controller/scene
+or Store permission is added. The existing preserving writer, exact identity,
+modifier/range/display checks and immutable complete baseline remain. Default
+connections and batch caller scopes are unchanged. `server.py` remains9,472
+lines. See docs/AFX3-ACTIVE-CHORUS.md for separate native acceptance.
+
 ## Three-setting caller scope,23 December2026
 
 `batch_profiles` defines immutable caller scopes and an exact new writer tag

@@ -4,6 +4,14 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Active Analog Stereo Chorus settings
+- Preserve either initial bypass state for the existing measured Chorus1/A
+  scalar rows. Retain all model/channel/firmware/range/modifier/zero/display
+  and complete-preservation checks. No level, enable/model, scene/controller,
+  Store or MK1 promotion. Existing explicit profiles and mute requirement stay.
+- Add active/bypassed restoration, no-op/zero, preflight/display/uncertainty
+  and ordinary planner/Review/SEND regression cases. Native proof is separate.
+
 ### Optional three-setting Amp/Delay/Reverb proposal
 - Add a separate mutually exclusive caller for up to three distinct already
   measured Amp Gain/Mid, Digital Mono Delay Time/Feedback/Mix and Small Room

@@ -77,5 +77,5 @@ def test_active_unknown_result_latches_without_retry_or_automatic_restore(active
 
 def test_other_effect_active_qualification_is_not_inferred():
     assert mapping.FIXTURES['DELAY'].bypassed is None
-    for family in ('CHORUS','FUZZ','COMP','GEQ'):
+    for family in ('FUZZ','COMP','GEQ'):
         assert mapping.FIXTURES[family].bypassed is True
