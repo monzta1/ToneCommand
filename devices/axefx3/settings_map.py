@@ -68,7 +68,7 @@ _FORK = 'https://github.com/Axelman8/ToneCommand/pull/'
 FIXTURES = MappingProxyType({
     'DISTORT': Fixture(58, 568, '59 Bassguy Bright', ((0, 0),),
         'https://github.com/monzta1/ToneCommand/pull/344', bypassed=None),
-    'FUZZ': Fixture(118, 176, 'T808 Mod', ((0, 8),), _FORK+'8'),
+    'FUZZ': Fixture(118, 176, 'T808 Mod', ((0, 8),), _FORK+'8', bypassed=None),
     'CHORUS': Fixture(78, 128, 'Analog Stereo', ((0, 3),), _FORK+'12'),
     'PHASER': Fixture(90, 144, 'Digital Mono', ((0, 0),), _FORK+'5', bypassed=None),
     'DELAY': Fixture(70, 356, 'Digital Mono', ((0, 0), (1, 0), (9, 0)),
