@@ -1,5 +1,18 @@
 # Architecture
 
+## Unregistered native Dyna-Cab component, 1 January 2027
+
+`dynacab_map.py` separates native names/ordinals from editor display numbers.
+`dynacab_writer.py` reuses SettingsWriter's existing preserving transaction via
+typed edit/review/display hooks, with its own closed five-control output type.
+Default scalar types, displays, routes and permissions remain unchanged. The
+component is unregistered, Cab1/A/IR1 and exact MK2 firmware only; native/GUI
+acceptance is distinct from editor captures and synthetic tests. No automatic
+mode change, second slot, level, route or Store. `server.py` remains9,472 lines.
+The recorded inventory consumes slice A's pure catalog contract; even a matching
+name/context does not grant execution or register the native component.
+See docs/AFX3-DYNACAB-NATIVE.md for source, scope and negative evidence.
+
 ## Dyna-Cab metadata/intent boundary, 1 January 2027
 
 `devices/axefx3/dynacab_intent.py` is a pure, currently unconnected contract.

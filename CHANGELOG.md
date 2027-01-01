@@ -4,6 +4,16 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Unregistered Axe-Fx III Dyna-Cab component
+- Record58 native cabinet choices and four microphones, keeping editor display
+  numbers separate from native ordinals. Add captured mode, cabinet, mic,
+  position and distance codecs for Cab1/A/IR1 on exact MK2 firmware33.02.
+- Reuse the preserving scalar transaction through closed internal type/display
+  hooks, with a separate DynaCabEdit output boundary. Preserve all old scalar
+  defaults, scopes, routes and permissions; no AI/GUI activation or Store.
+- Record independent editor/corpus and complete original-state restoration
+  evidence separately from pending TC-native and normal-workflow acceptance.
+
 ### Axe-Fx III Dyna-Cab intent foundation
 - Keep Factory IR, User IR and native Dyna-Cab sources distinct. Add immutable
   cabinet/microphone inventory metadata and descriptive placement intent with
