@@ -6,7 +6,7 @@ admits the two qualified shared Amp A resets. No channel assignments,
 multi-action builds, unmeasured model choices or Store are enabled.
 """
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 
 from fm9.device import ReadOnly
@@ -16,8 +16,13 @@ from .settings_writer import SettingEdit, SettingsWriter
 from .current_writer import CurrentSoundWriter, TransitionEdit, BYPASS_FAMILIES
 from .model_writer import ModelCurrentWriter,ModelEdit,MODELS
 from .staged_model_writer import StagedModelWriter,SOURCES
+from .batch_settings import BatchSettingsWriter
+from .settings_schema import SCALAR_SCHEMA
+from .batch_profiles import BATCH_WRITER_TYPES,SCOPES,scope_for
 
-WRITER_TYPES = (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter)
+WRITER_TYPES = (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES)
+CONSUMER_BATCH_LIMIT = 2
+CONSUMER_BATCH_TARGETS = frozenset({('REVERB',11),('REVERB',0)})
 
 
 SYSTEM = ('Translate the player\'s tone request into a measured current-sound '
@@ -30,16 +35,9 @@ SYSTEM = ('Translate the player\'s tone request into a measured current-sound '
     'Interpret familiar player block names through the host vocabulary below. '
     'Do not ask the player to use internal family identifiers merely because '
     'Amp or Drive has a different registry name. The vocabulary adds no rights.')
-SCHEMA = {'type':'object','additionalProperties':False,
-    'properties':{'summary':{'type':'string'},
-        'clarification':{'type':['string','null']},
-        'actions':{'type':'array','maxItems':1,'items':{'type':'object',
-            'additionalProperties':False,'properties':{
-                'kind':{'type':'string','enum':['set_param']},
-                'block':{'type':'string'},'instance':{'type':'integer','enum':[1]},
-                'param':{'type':'string'},'value':{'type':'number'},'reason':{'type':'string'}},
-            'required':['kind','block','instance','param','value','reason']}}},
-    'required':['summary','clarification','actions']}
+SCHEMA = deepcopy(SCALAR_SCHEMA)
+BATCH_SCHEMA = deepcopy(SCALAR_SCHEMA)
+BATCH_SCHEMA['properties']['actions']['maxItems'] = CONSUMER_BATCH_LIMIT
 SHAPE = json.dumps(SCHEMA)
 TRANSITION_SYSTEM = SYSTEM.replace('one scalar adjustment','one measured setting, effect bypass or existing scene recall')
 TRANSITION_SCHEMA = deepcopy(SCHEMA)
@@ -57,6 +55,24 @@ _model_item['properties']['type_name']={'type':['string','null']}
 _model_item['required'].append('type_name')
 FIELDS = dict(kind=None, block=None, instance=1, param=None, value=None,
     bypassed=None, type_name=None, position=None, ref=None, bank=None, pedal=None, reason='')
+
+
+def batch_proposal(actions,preset,scene,scope='reverb'):
+    """The consuming pilot is narrower than the unregistered eight-row core."""
+    if type(scope) is not str or scope not in SCOPES:
+        raise ValueError('Unknown measured batch scope')
+    profile=SCOPES[scope]
+    if type(actions) is not list or not 1<=len(actions)<=profile.limit:
+        raise ValueError(f'Use {profile.description} per reviewed batch')
+    admitted,edits,seen=[],[],set()
+    for raw in actions:
+        action,edit=proposal([raw],preset,scene)
+        if type(edit) is not SettingEdit or (edit.family,edit.param_id) not in profile.targets:
+            raise ValueError(f'Only {profile.description} in this batch profile')
+        key=(edit.family,edit.param_id)
+        if key in seen:raise ValueError('No repeated settings in a reviewed batch')
+        seen.add(key);admitted.append(action);edits.append(edit)
+    return admitted,tuple(edits)
 
 
 def proposal(actions, preset, scene=None):
@@ -132,6 +148,8 @@ class Context:
     models: tuple = ()
     staged_models: bool = False
     model_state: tuple = ()
+    batch: bool = False
+    batch_scope: str = 'reverb'
 
     @property
     def state(self):
@@ -149,6 +167,8 @@ def inspect(dev):
         entries = []
         reg = Registry()
         for (family,pid),row in measured.PARAMS.items():
+            if type(dev) in BATCH_WRITER_TYPES and (family,pid) not in scope_for(dev).targets:
+                continue
             fixture = measured.FIXTURES[family]
             blocks = [b for b in initial['status'] if b['effect_id']==fixture.effect_id]
             words = initial['bulk'].get(str(fixture.effect_id))
@@ -201,10 +221,14 @@ def inspect(dev):
         if json.dumps(dev.capture().data(),sort_keys=True)!=frozen:
             raise ReadOnly('Current sound changed during planning inspection')
         dev._identity()
-        return Context(frozen,tuple(entries),tuple(bypasses),transitions,models,type(dev) is StagedModelWriter,model_state)
+        return Context(frozen,tuple(entries),tuple(bypasses),transitions,models,type(dev) is StagedModelWriter,model_state,
+            type(dev) in BATCH_WRITER_TYPES,scope_for(dev).name if type(dev) in BATCH_WRITER_TYPES else 'reverb')
 
 
 def system_for(context):
+    if context.batch:
+        return SYSTEM.replace('one scalar adjustment per proposal, not a new preset or multiple steps',
+            SCOPES[context.batch_scope].description+' in one reviewed batch, not a new preset')
     if context.models:
         return TRANSITION_SYSTEM+' One qualified Amp A model reset is also available. It replaces shared A voicing and leaves the amp bypassed. Never claim a ready voiced/engaged new tone.'+(
             ' For a changed model SEND first bypasses an active amp in the current scene; an already matching model leaves its active/bypassed state unchanged. Bypass is not audio mute.' if context.staged_models else '')
@@ -212,6 +236,10 @@ def system_for(context):
 
 
 def schema_for(context):
+    if context.batch:
+        schema=deepcopy(SCALAR_SCHEMA)
+        schema['properties']['actions']['maxItems']=SCOPES[context.batch_scope].limit
+        return schema
     return MODEL_SCHEMA if context.models else TRANSITION_SCHEMA if context.transitions else SCHEMA
 
 
@@ -256,6 +284,10 @@ def plan_note(context):
         if context.model_state:
             name,bypassed,level=context.model_state
             lines.append(f'Current verified Amp1/A: {name}; bypassed={bypassed}; Level={level:g} dB. Do not invent a different starting amp/state.')
+    if context.batch:
+        lines[1]=SCOPES[context.batch_scope].instruction
+        lines.append('One target/mute consent covers this exact finite batch, not later requests. '
+            'No scene, model, bypass, controller, level, routing or Store changes. No partial plan admission.')
     return '\n'.join(lines)
 
 
@@ -270,6 +302,12 @@ def validate(raw, context):
         return dict(summary=summary,clarification=question,actions=[])
     if raw.get('actions')==[]:
         return dict(summary=summary,clarification=question,actions=[])
+    if context.batch:
+        actions,_=batch_proposal(raw.get('actions'),context.state['preset'][0],context.state['scene'],context.batch_scope)
+        base=replace(context,batch=False)
+        for action in actions:
+            validate(dict(summary=summary,clarification=None,actions=[action]),base)
+        return dict(summary=summary,clarification=None,actions=actions)
     action,edit = proposal(raw.get('actions'),context.state['preset'][0],context.state['scene'])
     if type(edit) is ModelEdit:
         if edit.name not in context.models:
@@ -328,6 +366,7 @@ def plan_for(host, body, cancel=None, on_status=None):
     result.update(ticket,afx3_edit=True,afx3_ticket=deepcopy(ticket),
         device=dict(preset=dict(number=ticket['expected_preset'],name=context.state['preset'][1]),
             scene=dict(number=ticket['expected_scene'])),
-        values={result['actions'][0]['param']:ticket['change']['before']} if result['actions'][0]['param'] else {},
+        values={a['param']:c['before'] for a,c in zip(result['actions'],ticket['change']['changes'])}
+            if context.batch else {result['actions'][0]['param']:ticket['change']['before']} if result['actions'][0]['param'] else {},
         cab_selection=None,whole_rig=False,request=body.prompt)
     return result

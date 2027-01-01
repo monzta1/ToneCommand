@@ -52,8 +52,9 @@ def fake_plan(monkeypatch,after=None,question=None):
     monkeypatch.setattr(server.planner,'plan',plan)
 
 
-def prepare(client):
-    r=client.post('/api/axefx3/edit/prepare',json=dict(actions=[ACTION],expected_preset=323,expected_scene=1))
+def prepare(client,monkeypatch):
+    fake_plan(monkeypatch)
+    r=client.post('/api/plan',json={'prompt':'Replace shared Amp A with the measured Brit 800'})
     assert r.status_code==200,r.text
     return r.json()
 
@@ -62,6 +63,29 @@ def reset_body(view,consent=True):
     body=transition_body(view,True)
     if consent is not None: body['acknowledge_channel_reset']=consent
     return body
+
+
+@pytest.mark.parametrize('flag,writer',[
+    ('TONECOMMAND_AXEFX3_AI_3302',edit_routes.SettingsWriter),
+    ('TONECOMMAND_AXEFX3_AI_TRANSITIONS_3302',edit_routes.CurrentSoundWriter),
+    ('TONECOMMAND_AXEFX3_AI_MODELS_3302',edit_routes.ModelCurrentWriter),
+    ('TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302',edit_routes.StagedModelWriter)])
+@pytest.mark.parametrize('action',[ACTION,dict(kind='set_bypass',block='chorus',instance=1,bypassed=False),
+    dict(kind='set_scene',value=2),dict(kind='set_param',block='amp',instance=1,param='DISTORT_DRIVE',value=5.5)])
+def test_ai_prepare_requires_planner_and_never_touches_ports(live_host,monkeypatch,flag,writer,action):
+    _,ports=live_host
+    for selected in ('TONECOMMAND_AXEFX3_AI_3302','TONECOMMAND_AXEFX3_AI_TRANSITIONS_3302',
+            'TONECOMMAND_AXEFX3_AI_MODELS_3302','TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302'):
+        monkeypatch.delenv(selected,raising=False)
+    monkeypatch.setenv(flag,'1')
+    # Selection alone must refuse, before invoking any method on this object.
+    dev=object.__new__(writer)
+    monkeypatch.setattr(server,'device_context',lambda:SimpleNamespace(kind='axefx3',adapter=dev))
+    before=deepcopy(ports.sent)
+    with TestClient(server.app) as client:
+        result=client.post('/api/axefx3/edit/prepare',json=dict(actions=[action],expected_preset=323,expected_scene=1))
+    assert result.status_code==409 and 'request field' in result.json()['error']
+    assert ports.sent==before and not ports.model_sets and not ports.recalls
 
 
 def test_real_routes_typed_plan_review_explicit_reset_confirm_send_preserve_maps(live_host,monkeypatch):
@@ -93,26 +117,26 @@ def test_real_routes_typed_plan_review_explicit_reset_confirm_send_preserve_maps
 
 
 @pytest.mark.parametrize('consent',[None,False,1,'true'])
-def test_generic_target_and_mute_cannot_authorize_model_reset(live_host,consent):
+def test_generic_target_and_mute_cannot_authorize_model_reset(live_host,monkeypatch,consent):
     _,ports=live_host
     with TestClient(server.app) as client:
-        plan=prepare(client)
+        plan=prepare(client,monkeypatch)
         review=client.post('/api/axefx3/edit/review',json=transition_body(plan))
         result=client.post('/api/axefx3/edit/confirm',json=reset_body(review.json(),consent))
         assert result.status_code in (409,422),result.text
     assert not ports.model_sets and not ports.recalls
 
 
-def test_send_requires_reset_ack_again_and_no_matching_model_reset_is_sent(live_host):
+def test_send_requires_reset_ack_again_and_no_matching_model_reset_is_sent(live_host,monkeypatch):
     _,ports=live_host
     with TestClient(server.app) as client:
-        plan=prepare(client)
+        plan=prepare(client,monkeypatch)
         review=client.post('/api/axefx3/edit/review',json=transition_body(plan)).json()
         confirm=client.post('/api/axefx3/edit/confirm',json=reset_body(review)).json()
         result=client.post('/api/axefx3/edit/send',json=reset_body(confirm,None))
         assert result.status_code==409 and not ports.model_sets and not ports.recalls
         ports.words[58][0]=14
-        plan=prepare(client)
+        plan=prepare(client,monkeypatch)
         review=client.post('/api/axefx3/edit/review',json=transition_body(plan)).json()
         confirm=client.post('/api/axefx3/edit/confirm',json=reset_body(review)).json()
         result=client.post('/api/axefx3/edit/send',json=reset_body(confirm))

@@ -3851,6 +3851,8 @@
           <span id="acklabel">I reviewed the target and affected scenes</span></label>
         <label class="cack" id="afx3mutewrap" hidden><input type="checkbox" id="afx3muted">
           <span>My external audio is fully muted and will remain muted while sending. TC has no physical volume limiter.</span></label>
+        <label class="cack" id="afx3resetwrap" hidden><input type="checkbox" id="afx3reset">
+          <span>I acknowledge replacing the shared Amp A voicing in every scene using channel A.</span></label>
         <div class="stagefoot">
           <button id="backreview">BACK TO REVIEW</button>
           <span class="spacer"></span>
@@ -12533,6 +12535,8 @@ function renderConfirmStage() {
   if (!currentPlan) return;
   if (window.AFX3ReviewedEdit?.active()) { AFX3ReviewedEdit.renderConfirm(); return; }
   $('afx3mutewrap').hidden = true;
+  $('afx3resetwrap').hidden = true;
+  $('afx3reset').checked = false;
   const n = currentPlan.actions.length;
   // The last screen before your pedal changes. On a named-parameter device
   // it said "UNDO READY", "changes the FM9", "SEND TO FM9" and "No other

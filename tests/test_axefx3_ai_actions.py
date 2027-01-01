@@ -131,7 +131,8 @@ def test_transition_context_and_api_prepare_do_not_survey_scenes(live_host):
         state=client.get('/api/axefx3/edit/state').json()
         assert state['ai_planning'] and not state['available']
         response=client.post('/api/axefx3/edit/prepare',json=dict(actions=[BYPASS],expected_preset=323,expected_scene=1))
-        assert response.status_code==200,response.text
+        assert response.status_code==409,response.text
+        assert 'request field' in response.json()['error']
     assert not ports.recalls and not ports.bypasses and not ports.writes
 
 

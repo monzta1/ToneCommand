@@ -1,5 +1,75 @@
 # Architecture
 
+## Separate measured guitar-settings caller,1 January2027
+
+`GuitarSettingsWriter` is an exact caller tag inheriting the existing preserving
+batch writer. Its exclusive `TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302` opt-in
+selects at most three existing measured Amp/Drive/Chorus/Delay/Reverb controls.
+It adds no transport, scalar row or model qualification. The older two-Reverb
+and three-Amp/Delay/Reverb scopes and the default read-only connection remain
+unchanged. All-or-none planning, immutable full state, one Review/Confirm/SEND,
+the existing60s deadline, independent displays and stop-on-uncertainty remain.
+There is no new family screen or automatic enable, level, scene, channel,
+controller, Store, NAM/IR/global right. `server.py` remains9,472 lines.
+Native public three-setting apply, independent editor comparison, explicit
+restoration and original-bypass/eight-map preservation passed on exact MK2
+runtime e7a8b2b. Real-provider acceptance is a separate consuming-host record;
+no released or unmuted workflow is inferred. See
+docs/AFX3-GUITAR-SETTINGS-BATCH.md for exact evidence and the known local
+Windows1314 fixture limitation. Hosted CI remains separate evidence.
+
+## Active Chorus and Drive scalar contexts,31 December2026
+
+The existing Analog Stereo Chorus1/A and T808 Mod Drive1/A scalar fixtures
+can each retain either observed
+bypass state. No new transport, setting, model, bypass/level/controller/scene
+or Store permission is added. The existing preserving writer, exact identity,
+modifier/range/display checks and immutable complete baseline remain. Default
+connections and batch caller scopes are unchanged. `server.py` remains9,472
+lines. See docs/AFX3-ACTIVE-CHORUS.md and docs/AFX3-ACTIVE-DRIVE.md for their
+separate native acceptance.
+
+## Three-setting caller scope,23 December2026
+
+`batch_profiles` defines immutable caller scopes and an exact new writer tag
+inheriting the existing batch implementation, not a second protocol writer.
+The explicit `TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302` profile admits at most
+three distinct existing measured Amp/Delay/Reverb controls. The old Reverb-only
+profile retains its two-setting grammar. Profile selection cannot overlap;
+the actual writer object, full baseline and entire action list pin each ticket.
+All three settings share the original60s deadline and one target/mute consent.
+Each step retains independent display and complete preservation. No new model,
+scene/channel/bypass/controller/level/Store rights. Default remains read-only.
+One shared UI renders the actual requested blocks; no per-family screen.
+`server.py` remains9,472 lines. Native/public-provider/consuming-host acceptance
+is recorded separately and must not be inferred from synthetic tests.
+
+## Active Delay scalar context,23 December2026
+
+The existing Digital Mono Delay1/A scalar fixture can retain either observed
+bypass state. Existing Time/Feedback/Mix words, ranges, signed zero, Tempo NONE
+dependencies, modifiers, independent display/full-state checks and exact SET
+boundary are unchanged. This is not new engage/model/level/scene/controller or
+Store permission. Default connections and unqualified effect contexts stay
+read-only. `server.py` remains9,472 lines. Native acceptance is recorded
+separately in docs/AFX3-ACTIVE-DELAY.md before releasing this measured context.
+
+## Optional two-setting Reverb consumer, 23 December 2026
+
+The mutually exclusive `TONECOMMAND_AXEFX3_AI_BATCH_3302` profile binds the
+measured batch core to the existing AI/Review/Confirm/SEND stages. Only one or
+two distinct existing Small Room Reverb1/A Time/Mix settings are admitted.
+An immutable finite ticket pins all actions and the original full observation;
+one target/mute consent covers that list, never a later request. Each setting
+keeps independent display/full-state preservation. Partial or unknown outcomes
+latch and skip remaining settings without automatic retry, Undo or Store.
+The core's eight-item ceiling is not this consumer's capability. Models,
+transitions, controllers, levels and physical MK1 remain outside this slice.
+Default read-only and existing single-edit choices are preserved. No new
+screen, route or generic executor rights. `server.py` remains9,472 lines.
+Native consuming-fork evidence is separated from exact public-host acceptance
+in docs/AFX3-AI-REVERB-BATCH.md.
+
 What this program is shaped like, why, and what is wrong with it. Written
 2026-09-01 against 871 tests passing.
 
@@ -13,8 +83,10 @@ This slice measures server.py at 9,472 lines; native acceptance is recorded per
 source/runtime, not inferred from earlier component evidence.
 
 A further explicit model profile reuses that owner and the same stages for
-the two measured Amp A resets. The existing target checkbox explicitly names
-the shared-voicing reset; both Confirm and SEND require its strict consent.
+the two measured Amp A resets. A separate checkbox acknowledges replacing
+shared Amp A voicing, independently of target/mute consent; both Confirm and
+SEND require it. AI preparation enters only through the planner. The staged
+final check also retains the inherited writer's verified complete snapshot.
 No additional manual screen or generic write capability is introduced.
 
 A separate active-model opt-in includes the explicitly reviewed Amp bypass

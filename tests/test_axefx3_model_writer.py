@@ -66,7 +66,7 @@ class ModelPorts(CurrentPorts):
 
 
 @pytest.fixture
-def device(monkeypatch):
+def device(monkeypatch,axefx3_observation_clock):
     monkeypatch.setattr('fm9.midi_transport.open_ports',lambda *a,**k:pytest.fail('No real MIDI'))
     monkeypatch.setattr(w.time,'sleep',lambda _:None)
     ports=ModelPorts()

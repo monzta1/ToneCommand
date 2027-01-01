@@ -61,7 +61,9 @@ def design():
 
 
 @pytest.fixture
-def device(monkeypatch):
+def device(monkeypatch,axefx3_observation_clock):
+    # These injected packets arrive synchronously, not on Windows wall time.
+    # Use the existing reader-only clock; native writer/review limits stay real.
     monkeypatch.setattr('fm9.midi_transport.open_ports',lambda *a,**k:pytest.fail('No physical MIDI'))
     monkeypatch.setattr('devices.axefx3.scene_observation.time.sleep',lambda _:None)
     ports=ExistingPorts();dev=ExistingEditor((ports.inp,ports.outp))
@@ -71,6 +73,14 @@ def device(monkeypatch):
 
 def scan(dev):
     return dev.scan(323,external_audio_muted=True,target_confirmed=True)
+
+
+def test_existing_fake_clock_is_reader_only(device,axefx3_observation_clock):
+    import time
+    from devices.axefx3 import live_observation,existing_scalar,scene_observation
+    assert live_observation.time is axefx3_observation_clock
+    assert existing_scalar.time is time and scene_observation.time is time
+    assert time.monotonic()>axefx3_observation_clock.monotonic()
 
 
 def test_actual_shared_channel_impacts_and_full_preservation(device):
