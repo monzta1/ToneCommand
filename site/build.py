@@ -535,11 +535,11 @@ def build_home(readme: str, release: dict) -> None:
 
     hero = f"""
 <aside class="newsbar">
-  <p><strong>New in 1.6.10</strong> Axe-Fx III owners can try the first requests in
-  words: one measured setting on the current sound, through Review and Send,
-  behind an opt-in flag. ToneCommand starts on Python 3.11 again. Thanks to
-  Axelman8 for the Axe-Fx III work and Guddler for the report.
-  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.10">What's new</a></p>
+  <p><strong>New in 1.6.11</strong> FM9 preset numbers can match FM9-Edit on units
+  that count from 0, with one setting. Axe-Fx III owners can try more requests in
+  words: up to three measured Amp, Drive, Chorus, Delay or Reverb settings in one
+  review, behind opt-in flags. Thanks to Axelman8 for the Axe-Fx III work.
+  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.11">What's new</a></p>
 </aside>
 
 <section class="hero2">
