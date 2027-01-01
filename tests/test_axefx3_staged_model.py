@@ -38,7 +38,7 @@ class StagedPorts(ModelPorts):
 
 
 @pytest.fixture
-def device(monkeypatch):
+def device(monkeypatch,axefx3_observation_clock):
     monkeypatch.setattr('fm9.midi_transport.open_ports',lambda *a,**k:pytest.fail('No real MIDI'))
     monkeypatch.setattr(w.time,'sleep',lambda _:None)
     ports=StagedPorts()
@@ -154,6 +154,25 @@ def test_post_model_external_word_change_cannot_become_a_new_preservation_baseli
     with pytest.raises(SettingsReadbackError):
         dev.apply_model(dev.review_model(edit()),external_audio_muted=True,acknowledge_channel_reset=True)
     assert dev._uncertain and len(ports.stages)==len(ports.model_sets)==1
+
+
+@pytest.mark.parametrize('word',[1,11,140,141,142])
+def test_named_channel_a_reset_mask_does_not_hide_late_non_reset_changes(device,monkeypatch,word):
+    dev,ports=device
+    assert w.AMP_CHANNEL_WORDS==142
+    assert w.PRESERVED_RESET_WORDS==(21,28)
+    original=ModelCurrentWriter.apply_model
+    def changed(self,review,**kwargs):
+        result=original(self,review,**kwargs)
+        # A legitimate reset already passed the inner full-state check.
+        # This subsequent edit is NOT part of that reset, even inside A.
+        ports.words[58][word]^=1
+        return result
+    monkeypatch.setattr(ModelCurrentWriter,'apply_model',changed)
+    with pytest.raises(SettingsReadbackError):
+        dev.apply_model(dev.review_model(edit()),external_audio_muted=True,acknowledge_channel_reset=True)
+    assert dev._uncertain and len(ports.stages)==len(ports.model_sets)==1
+    with pytest.raises(ReadOnly): dev.review_model(edit())
 
 
 @pytest.mark.parametrize('fault',['loud','modifier','source','scene','channel'])

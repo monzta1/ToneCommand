@@ -15,7 +15,8 @@ import mido
 
 from fm9.device import ReadOnly
 from . import protocol,amp_catalog
-from .model_writer import ModelCurrentWriter,ModelEdit,ModelReview,MODELS,_ModelOutput
+from .model_writer import (ModelCurrentWriter,ModelEdit,ModelReview,MODELS,_ModelOutput,
+    AMP_CHANNEL_WORDS,PRESERVED_RESET_WORDS)
 from .settings_writer import SettingsReadbackError
 
 
@@ -158,9 +159,10 @@ class StagedModelWriter(ModelCurrentWriter):
                 if active:
                     final=self.capture().data()
                     masked=deepcopy(final)
-                    masked['bulk']['58'][:142]=expected['bulk']['58'][:142]
+                    masked['bulk']['58'][:AMP_CHANNEL_WORDS]=expected['bulk']['58'][:AMP_CHANNEL_WORDS]
                     if (masked!=expected or final['bulk']['58'][0]!=review.edit.ordinal
-                            or any(final['bulk']['58'][p]!=expected['bulk']['58'][p] for p in (21,28))):
+                            or any(final['bulk']['58'][p]!=expected['bulk']['58'][p] for p in PRESERVED_RESET_WORDS)
+                            or final!=self._verified_model_state):
                         raise SettingsReadbackError('Final complete state differs outside the declared model reset')
                     next(b for b in maps[review.edit.scene-1]['status'] if b['effect_id']==58)['bypassed']=True
                     if self._maps_checked(final,review.expires)!=maps:

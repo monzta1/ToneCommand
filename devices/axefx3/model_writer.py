@@ -23,6 +23,10 @@ from .settings_writer import SettingsReadbackError
 
 # Only these selectors have the isolated native reset proof from fork PR3.
 MODELS = ((0, '59 Bassguy Bright'), (14, 'Brit 800 2204 High'))
+# A measured model reset replaces the142-word channel A slice, except these
+# retained Level and stored-bypass words. Other channels are never masked.
+AMP_CHANNEL_WORDS = 142
+PRESERVED_RESET_WORDS = (21,28)
 LEVEL_QUERY = tuple(protocol.envelope(1, [16, 0, 58, 0, 21, 0]))
 
 
@@ -174,6 +178,7 @@ class ModelCurrentWriter(CurrentSoundWriter):
         if external_audio_muted is not True or acknowledge_channel_reset is not True:
             raise ReadOnly('Explicit external mute and shared Amp A reset acknowledgement required')
         with self._lock:
+            self._verified_model_state=None
             if type(review) is not ModelReview or self._review is not review or time.monotonic()>=review.expires:
                 raise ReadOnly('Model review is foreign, stale, expired or consumed')
             self._review=None
@@ -196,7 +201,7 @@ class ModelCurrentWriter(CurrentSoundWriter):
                     unchanged=deepcopy(after)
                     words=after['state']['bulk']['58']
                     old=before['state']['bulk']['58']
-                    unchanged['state']['bulk']['58'][:142]=old[:142]
+                    unchanged['state']['bulk']['58'][:AMP_CHANNEL_WORDS]=old[:AMP_CHANNEL_WORDS]
                     if (words[0]==review.edit.ordinal and words[21]==old[21]
                             and words[28]==old[28] and unchanged==before):
                         break
@@ -206,6 +211,7 @@ class ModelCurrentWriter(CurrentSoundWriter):
                     raise SettingsReadbackError('An unrelated scene assignment changed')
                 if self.capture().data()!=after['state']:
                     raise SettingsReadbackError('Final complete model state differs')
+                self._verified_model_state=deepcopy(after['state'])
                 success=True
                 return dict(verified=True,sent=True,stored=False,scene_maps_checked=True)
             except (ReadOnly,ValueError,OSError,RuntimeError) as error:

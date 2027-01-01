@@ -67,13 +67,22 @@ class CurrentPorts(SettingsPorts):
 
 
 @pytest.fixture
-def device(monkeypatch):
+def device(monkeypatch,axefx3_observation_clock):
+    # Immediate fake replies measure packet time, not Windows scheduling.
+    # The native writer/review/permit clocks and negative expiry cases stay real.
     monkeypatch.setattr('fm9.midi_transport.open_ports',lambda *a,**k:pytest.fail('No real MIDI'))
     monkeypatch.setattr(w.time,'sleep',lambda _:None)
     ports=CurrentPorts()
     dev=w.CurrentSoundWriter((ports.inp,ports.outp))
     yield dev,ports
     dev.close()
+
+
+def test_current_fake_clock_is_reader_only(device,axefx3_observation_clock):
+    from devices.axefx3 import live_observation
+    assert live_observation.time is axefx3_observation_clock
+    assert w.time is time and live_observation.time is not w.time
+    assert time.monotonic()>axefx3_observation_clock.monotonic()
 
 
 @pytest.mark.parametrize('eid',w.BYPASS_IDS)

@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.parametrize('scenario', ['lifecycle', 'consent', 'timeout', 'queued-discard',
     'late-proposal', 'late-state', 'target', 'uncertain', 'dirty-input', 'noop', 'sending', 'ai-hint',
-    'scene-impact', 'bypass-impact', 'model-impact', 'staged-impact', 'model-active-noop'])
+    'scene-impact', 'bypass-impact', 'model-impact', 'staged-impact', 'model-active-noop',
+    'model-reset-revoked', 'ai-restart', 'batch', 'batch-incomplete', 'batch-uncertain', 'batch-revoke',
+    'batch-multifamily','multi-hint','batch-guitar','guitar-hint'])
 def test_reviewed_edit_controller(scenario):
     node = shutil.which('node')
     if not node:

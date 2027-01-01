@@ -4,6 +4,76 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Measured guitar-settings batch caller
+- Add a separate exclusive three-setting caller for the already measured
+  Amp, Drive, Chorus, Delay and Reverb controls through the shared request,
+  Review, Confirm and SEND flow. Retain the old scopes and default read-only
+  connection. No new parameter, model, bypass/level, scene/controller or Store
+  permission. Keep native qualification distinct from synthetic tests.
+- Reuse the generic batch preview and add scope, consent, partial-write,
+  no-retry, baseline-preservation, legacy-caller and UI regression cases.
+- Record exact-source MK2 three-setting native apply, independent Axe-Edit
+  comparison, literal-zero restoration and original-bypass/eight-map checks.
+  Keep the known local Windows1314 fixture and consuming AI acceptance separate.
+
+### Active Analog Stereo Chorus and T808 Mod Drive settings
+- Preserve either initial bypass state for the existing measured Chorus1/A
+  and Drive1/A
+  scalar rows. Retain all model/channel/firmware/range/modifier/zero/display
+  and complete-preservation checks. No level, enable/model, scene/controller,
+  Store or MK1 promotion. Existing explicit profiles and mute requirement stay.
+- Add active/bypassed restoration, no-op/zero, preflight/display/uncertainty
+  and ordinary planner/Review/SEND regression cases. Native proof is separate.
+- Record exact-source MK2 native active edits, independent editor comparisons
+  and complete explicit restoration. Keep real-provider acceptance distinct.
+- Use the existing reader-only packet clock for the synchronous existing-scalar
+  fake fixture; assert native writer/review/scene clocks stay real. Production
+  timeouts and all negative/security checks are unchanged.
+
+### Optional three-setting Amp/Delay/Reverb proposal
+- Add a separate mutually exclusive caller for up to three distinct already
+  measured Amp Gain/Mid, Digital Mono Delay Time/Feedback/Mix and Small Room
+  Reverb Time/Mix settings. Reuse the same finite batch writer and normal
+  Request/Review/Confirm/SEND with one target/mute consent; preserve the older
+  two-setting Reverb profile and all single-edit profiles.
+- Show the actual requested blocks and SET count in the shared UI. No new
+  screen, model/scene/bypass/channel/controller/level/Store operation or MK1
+  qualification. Unknown/partial writes still latch without retry or Undo.
+
+### Active Digital Mono Delay settings
+- Retain either observed bypass state for existing Delay1/A Time, Feedback
+  and Mix on the exact measured MK2 profile. Keep both Tempo NONE dependencies,
+  modifier/model/channel/range checks, full preservation and muted consent.
+  No new model, bypass, level, scene, controller, Store or MK1 permission.
+
+### Optional Axe-Fx III two-setting Reverb proposal
+- Add one finite batch review for one or two existing Small Room Reverb1/A
+  Time/Mix settings through the ordinary AI/Review/Confirm/SEND workflow.
+  Explicit opt-in only, shared-channel warning, one target/mute consent,
+  complete preservation and stop-on-uncertainty. No new models, transitions,
+  levels, Store or MK1 qualification; existing single-setting profiles remain.
+- Use the existing module-local packet clock for the immediate fake CurrentSound
+  fixture after a hosted Windows scene-name read timed out. Native deadlines,
+  writer/review/permit clocks and missing/late/expired-response assertions stay.
+
+### Axe-Fx III reviewed-edit follow-ups
+- Separate shared Amp A replacement consent from target and external mute
+  confirmation; clear it whenever the review is invalidated or restarted.
+- AI writers prepare only through the planner. Expired AI proposals retain the
+  player's request and return to Request instead of bypassing AI preparation.
+- Name the142-word channel A reset boundary and retain the inner writer's
+  verified final state, so later non-reset changes inside that slice also stop
+  staged execution. No new model, parameter, firmware, Store or mute permissions.
+
+### Axe-Fx III multi-setting preparation
+- Prepare an unregistered component for up to eight distinct measured scalar
+  settings under one finite batch review. Reuse the preserving scalar writer
+  and existing ranges; stop and latch on uncertain or partial outcomes.
+- Add offline admission, consent, deadline, preservation and fault tests. App
+  integration remains pending; a two-setting native component and independent
+  editor/restoration test passed on MK2. No new
+  default write, model, scene, level, Store or unmuted-monitoring permissions.
+
 ### Fixed
 - Preset numbers match FM9-Edit on units that count from 0 (#349). Some FM9s
   show wire preset 3 as 003, others as 004, and the unit setting behind it is

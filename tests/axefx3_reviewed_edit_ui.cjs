@@ -21,11 +21,16 @@ const context={console,structuredClone,JSON,Promise,Error,Number,String,document
     calls.push({path,body});
     if(hold?.path===path){const current=hold;hold=null;await current.promise;}
     if(path==='state'&&scenario==='ai-hint')return {ok:true,json:async()=>({configured:true,available:false,ai_planning:true})};
+    if(path==='state'&&scenario==='multi-hint')return {ok:true,json:async()=>({configured:true,available:false,ai_planning:true,batch:true,batch_scope:'amp-delay-reverb',batch_limit:3})};
+    if(path==='state'&&scenario==='guitar-hint')return {ok:true,json:async()=>({configured:true,available:false,ai_planning:true,batch:true,batch_scope:'guitar-settings',batch_limit:3})};
     if(path==='state')return {ok:true,json:async()=>({configured:true,available:true,preset:321,scene:1,
       values:{DISTORT_DRIVE:3,DISTORT_MID:5}})};
     if(path==='discard')return {ok:true,json:async()=>({stage:'request'})};
     if(path==='send')return {ok:!sendError,json:async()=>sendError
-      ?{error:'Uncertain: keep external audio muted; no retry'}:{verified:true,sent:!['noop','model-active-noop'].includes(scenario),stored:false}};
+      ?{error:'Uncertain: keep external audio muted; no retry'}
+      :scenario==='batch'?{verified:true,batch:true,sent:2,checked:2,stored:false}
+      :['batch-multifamily','batch-guitar'].includes(scenario)?{verified:true,batch:true,sent:3,checked:3,stored:false}
+      :{verified:true,sent:!['noop','model-active-noop'].includes(scenario),stored:false}};
     const value={...body,stage:{prepare:'plan',review:'review',confirm:'confirm'}[path]};
     if(path==='prepare')Object.assign(value,{token:'token'+(++sequence),plan_digest:'digest',
       device:{preset:{number:321},scene:{number:1}}});
@@ -42,7 +47,45 @@ async function reviewed(){await prepared();await ui.review();ui.renderConfirm();
 async function armed(){await reviewed();node('ack').checked=true;node('afx3muted').checked=true;await ui.arm();}
 
 (async()=>{
-  if(scenario==='ai-hint'){
+  if(scenario.startsWith('batch')){
+    await reviewed();
+    const guitar=scenario==='batch-guitar',multi=scenario==='batch-multifamily'||guitar,expectedCount=multi?3:2;
+    const change={batch:true,count:expectedCount,family:'BATCH',control:'Measured settings',
+      blocks:guitar?['Amp 1/A','Drive 1/A','Chorus 1/A']:multi?['Amp 1/A','Delay 1/A','Reverb 1/A']:['Reverb 1/A']};
+    context.currentPlan.change=change;context.currentPlan.afx3_ticket.change=change;
+    context.currentPlan.afx3_ticket.actions=[{kind:'set_param',param:'REVERB_TIME',value:2},
+      {kind:'set_param',param:'REVERB_MIX',value:17}];
+    if(multi)context.currentPlan.afx3_ticket.actions=[{kind:'set_param',param:'DISTORT_DRIVE',value:5.5},
+      {kind:'set_param',param:'DELAY_MIX',value:17},{kind:'set_param',param:'REVERB_MIX',value:17}];
+    if(guitar)context.currentPlan.afx3_ticket.actions=[{kind:'set_param',param:'DISTORT_DRIVE',value:5.2},
+      {kind:'set_param',param:'FUZZ_DRIVE',value:.2},{kind:'set_param',param:'CHORUS_DEPTH',value:37}];
+    ui.renderConfirm();assert.match(node('cintro').textContent,/one batch/);
+    assert.equal(node('afx3resetwrap').hidden,true);
+    node('ack').checked=true;await ui.arm();assert.equal(count('confirm'),0);
+    node('ack').checked=true;node('afx3muted').checked=true;await ui.arm();
+    assert.equal(count('confirm'),1);assert.equal(calls.find(c=>c.path==='confirm').body.actions.length,expectedCount);
+    if(multi){
+      const scope=node('cfacts').children.find(n=>n.children[0].textContent==='SCOPE').children[1].textContent;
+      assert.match(scope,guitar?/3.*Amp 1\/A.*Drive 1\/A.*Chorus 1\/A/:/3.*Amp 1\/A.*Delay 1\/A.*Reverb 1\/A/);
+    }
+    if(scenario==='batch-revoke'){
+      node('afx3muted').checked=false;ui.consentChanged();await ui.send();assert.equal(count('send'),0);
+    }else{
+      sendError=scenario==='batch-uncertain';await ui.send();await ui.send();
+      assert.equal(count('send'),1);assert.equal(context.currentPlan.afx3_ticket,null);
+      assert.equal(node('storeafter').hidden,true);
+      assert.equal(context.stageDone.send,scenario==='batch'||multi);
+      if(scenario==='batch'||multi){assert.equal(context.planSent,expectedCount);assert.equal(context.planTotal,expectedCount);}
+      else assert.match(context.workAnnouncement.text,/UNVERIFIED/);
+    }
+  }else if(scenario==='guitar-hint'){
+    await ui.poll(III);assert.equal(node('afx3editbox').hidden,true);
+    assert.match(ui.readonlyNote(),/up to three.*Amp, Drive, Chorus, Delay or Reverb/);
+    assert.doesNotMatch(ui.readonlyNote(),/one or two existing Reverb/);
+  }else if(scenario==='multi-hint'){
+    await ui.poll(III);assert.equal(node('afx3editbox').hidden,true);
+    assert.match(ui.readonlyNote(),/up to three.*Amp, Delay or Reverb/);
+  }else if(scenario==='ai-hint'){
     await ui.poll(III);
     assert.equal(node('afx3editbox').hidden,true);
     assert.match(ui.readonlyNote(),/request field.*measured current-sound/);
@@ -55,7 +98,7 @@ async function armed(){await reviewed();node('ack').checked=true;node('afx3muted
       before:'59 Bassguy Bright',after:'59 Bassguy Bright',leaves_bypassed:false};
     context.currentPlan.change=change;context.currentPlan.afx3_ticket.change=change;
     ui.renderRail();assert.match(node('blastbody').textContent,/already matches.*unchanged/);
-    ui.renderConfirm();node('ack').checked=true;node('afx3muted').checked=true;
+    ui.renderConfirm();node('ack').checked=true;node('afx3muted').checked=true;node('afx3reset').checked=true;
     await ui.arm();await ui.send();assert.equal(context.planSent,0);
     assert.match(node('blastbody').textContent,/already matched/);
   }else if(scenario==='model-impact'||scenario==='staged-impact'){
@@ -65,16 +108,41 @@ async function armed(){await reviewed();node('ack').checked=true;node('afx3muted
     context.currentPlan.change=change;context.currentPlan.afx3_ticket.change=change;
     context.currentPlan.afx3_ticket.warning='This replaces shared Amp A voicing. The amp stays bypassed.';
     ui.renderConfirm();
-    assert.match(node('acklabel').textContent,/acknowledge replacing the shared Amp A voicing/);
+    assert.doesNotMatch(node('acklabel').textContent,/acknowledge replacing/);
+    assert.equal(node('afx3resetwrap').hidden,false);
+    assert.equal(node('afx3reset').checked,false);
     assert.match(node('cblast').textContent,/replaces shared/);
     assert.equal(node('ack').checked,false);
     node('ack').checked=true;node('afx3muted').checked=true;await ui.arm();
+    assert.equal(count('confirm'),0); // Target and mute do not grant reset consent.
+    node('ack').checked=true;node('afx3muted').checked=true;node('afx3reset').checked=true;await ui.arm();
     assert.equal(calls.find(c=>c.path==='confirm').body.acknowledge_channel_reset,true);
     await ui.send();
     assert.equal(calls.find(c=>c.path==='send').body.acknowledge_channel_reset,true);
     assert.match(node('blastbody').textContent,scenario==='staged-impact'?/bypassed first/:/voicing is replaced.*stays bypassed/);
     assert.equal(node('storeafter').hidden,true);
     assert.equal(node('ack').checked,false);
+    assert.equal(node('afx3reset').checked,false);
+  }else if(scenario==='ai-restart'){
+    await reviewed();context.currentPlan.request='Keep my original musical request';
+    node('afx3reset').checked=true;
+    await ui.restart('review');
+    assert.equal(context.stage,'request');
+    assert.equal(node('prompt').value,'Keep my original musical request');
+    assert.equal(count('prepare'),1); // No direct re-prepare for an AI ticket.
+    assert.equal(context.currentPlan.afx3_ticket,null);
+    assert.equal(node('afx3reset').checked,false);
+    assert.match(node('afx3editstatus').textContent,/Submit your request again/);
+  }else if(scenario==='model-reset-revoked'){
+    await reviewed();
+    context.currentPlan.change={model_reset:true};
+    context.currentPlan.afx3_ticket.change=context.currentPlan.change;
+    ui.renderConfirm();node('ack').checked=true;node('afx3muted').checked=true;
+    node('afx3reset').checked=true;await ui.arm();
+    assert.equal(count('confirm'),1);
+    node('afx3reset').checked=false;ui.consentChanged();
+    assert.equal(node('apply').hidden,true);assert.equal(node('armbtn').disabled,true);
+    await ui.send();assert.equal(count('send'),0);
   }else if(scenario==='scene-impact'||scenario==='bypass-impact'){
     await reviewed();
     const change=scenario==='scene-impact'
@@ -83,6 +151,7 @@ async function armed(){await reviewed();node('ack').checked=true;node('afx3muted
     context.currentPlan.change=change;context.currentPlan.afx3_ticket.change=change;
     context.currentPlan.afx3_ticket.warning='SEND includes muted verification scene recalls.';
     ui.renderConfirm();
+    assert.equal(node('afx3resetwrap').hidden,true);
     assert.match(node('acklabel').textContent,/verification scene recalls/);
     const scope=node('cfacts').children.find(n=>n.children[0].textContent==='SCOPE').children[1].textContent;
     if(scenario==='scene-impact')assert.equal(scope,'Scene 1 to 2');
