@@ -4,6 +4,8 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+## 1.6.11 (2027-01-01)
+
 ### Measured guitar-settings batch caller
 - Add a separate exclusive three-setting caller for the already measured
   Amp, Drive, Chorus, Delay and Reverb controls through the shared request,
