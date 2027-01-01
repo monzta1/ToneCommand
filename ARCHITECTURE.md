@@ -1,13 +1,15 @@
 # Architecture
 
-## Active Drive scalar context,31 December2026
+## Active Chorus and Drive scalar contexts,31 December2026
 
-The existing T808 Mod Drive1/A scalar fixture can retain either observed
+The existing Analog Stereo Chorus1/A and T808 Mod Drive1/A scalar fixtures
+can each retain either observed
 bypass state. No new transport, setting, model, bypass/level/controller/scene
 or Store permission is added. The existing preserving writer, exact identity,
 modifier/range/display checks and immutable complete baseline remain. Default
 connections and batch caller scopes are unchanged. `server.py` remains9,472
-lines. See docs/AFX3-ACTIVE-DRIVE.md for separate native acceptance.
+lines. See docs/AFX3-ACTIVE-CHORUS.md and docs/AFX3-ACTIVE-DRIVE.md for their
+separate native acceptance.
 
 ## Three-setting caller scope,23 December2026
 

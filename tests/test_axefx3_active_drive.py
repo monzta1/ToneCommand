@@ -141,7 +141,8 @@ def test_planner_only_exposes_existing_qualified_rows_and_requires_explicit_mute
         dev.outp.send(mido.Message('sysex',data=edit.frame()[1:-1]))
     assert not ports.writes
     assert mapping.FIXTURES[FAMILY].bypassed is None
-    for other in ('CHORUS','COMP','GEQ'):
+    assert mapping.FIXTURES['CHORUS'].bypassed is None
+    for other in ('COMP','GEQ'):
         assert mapping.FIXTURES[other].bypassed is True
 
 

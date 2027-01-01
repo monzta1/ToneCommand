@@ -4,8 +4,9 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
-### Active T808 Mod Drive settings
-- Preserve either initial bypass state for the existing measured Drive1/A
+### Active Analog Stereo Chorus and T808 Mod Drive settings
+- Preserve either initial bypass state for the existing measured Chorus1/A
+  and Drive1/A
   scalar rows. Retain all model/channel/firmware/range/modifier/zero/display
   and complete-preservation checks. No level, enable/model, scene/controller,
   Store or MK1 promotion. Existing explicit profiles and mute requirement stay.
