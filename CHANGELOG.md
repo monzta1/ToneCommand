@@ -4,6 +4,13 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Axe-Fx III Dyna-Cab intent foundation
+- Keep Factory IR, User IR and native Dyna-Cab sources distinct. Add immutable
+  cabinet/microphone inventory metadata and descriptive placement intent with
+  exact context/missing-fact checks, never an IR fallback or write permission.
+- Add offline synthetic coverage. No native frames, installed catalog, AI/UI
+  activation, transport/endpoint, firmware promotion or hardware claim yet.
+
 ## 1.6.11 (2027-01-01)
 
 ### Measured guitar-settings batch caller

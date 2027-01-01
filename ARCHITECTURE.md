@@ -1,5 +1,16 @@
 # Architecture
 
+## Dyna-Cab metadata/intent boundary, 1 January 2027
+
+`devices/axefx3/dynacab_intent.py` is a pure, currently unconnected contract.
+It separates Factory/User IR sources from native Dyna-Cab, preserves microphone
+and descriptive placement intent, and reports missing inventory/context facts.
+Catalog metadata never grants native authority; execution remains unavailable.
+No address, scale, frame, endpoint, transport or new hardware permission is
+introduced. Existing cabinet paths remain unchanged. `server.py` remains9,472
+lines. Native controls, shared AI/GUI and independent hardware acceptance are
+separate later slices. See docs/AFX3-DYNACAB-FOUNDATION.md.
+
 ## Separate measured guitar-settings caller,1 January2027
 
 `GuitarSettingsWriter` is an exact caller tag inheriting the existing preserving
