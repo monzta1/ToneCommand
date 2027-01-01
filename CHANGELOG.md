@@ -12,6 +12,9 @@ Notable changes to ToneCommand. Dates are UTC.
   permission. Keep native qualification distinct from synthetic tests.
 - Reuse the generic batch preview and add scope, consent, partial-write,
   no-retry, baseline-preservation, legacy-caller and UI regression cases.
+- Record exact-source MK2 three-setting native apply, independent Axe-Edit
+  comparison, literal-zero restoration and original-bypass/eight-map checks.
+  Keep the known local Windows1314 fixture and consuming AI acceptance separate.
 
 ### Active Analog Stereo Chorus and T808 Mod Drive settings
 - Preserve either initial bypass state for the existing measured Chorus1/A

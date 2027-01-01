@@ -11,8 +11,12 @@ unchanged. All-or-none planning, immutable full state, one Review/Confirm/SEND,
 the existing60s deadline, independent displays and stop-on-uncertainty remain.
 There is no new family screen or automatic enable, level, scene, channel,
 controller, Store, NAM/IR/global right. `server.py` remains9,472 lines.
-Hardware and real-provider acceptance must be recorded separately before any
-claim of a released native workflow. See docs/AFX3-GUITAR-SETTINGS-BATCH.md.
+Native public three-setting apply, independent editor comparison, explicit
+restoration and original-bypass/eight-map preservation passed on exact MK2
+runtime e7a8b2b. Real-provider acceptance is a separate consuming-host record;
+no released or unmuted workflow is inferred. See
+docs/AFX3-GUITAR-SETTINGS-BATCH.md for exact evidence and the known local
+Windows1314 fixture limitation. Hosted CI remains separate evidence.
 
 ## Active Chorus and Drive scalar contexts,31 December2026
 
