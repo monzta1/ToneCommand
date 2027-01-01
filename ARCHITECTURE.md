@@ -1,5 +1,19 @@
 # Architecture
 
+## Separate measured guitar-settings caller,1 January2027
+
+`GuitarSettingsWriter` is an exact caller tag inheriting the existing preserving
+batch writer. Its exclusive `TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302` opt-in
+selects at most three existing measured Amp/Drive/Chorus/Delay/Reverb controls.
+It adds no transport, scalar row or model qualification. The older two-Reverb
+and three-Amp/Delay/Reverb scopes and the default read-only connection remain
+unchanged. All-or-none planning, immutable full state, one Review/Confirm/SEND,
+the existing60s deadline, independent displays and stop-on-uncertainty remain.
+There is no new family screen or automatic enable, level, scene, channel,
+controller, Store, NAM/IR/global right. `server.py` remains9,472 lines.
+Hardware and real-provider acceptance must be recorded separately before any
+claim of a released native workflow. See docs/AFX3-GUITAR-SETTINGS-BATCH.md.
+
 ## Active Chorus and Drive scalar contexts,31 December2026
 
 The existing Analog Stereo Chorus1/A and T808 Mod Drive1/A scalar fixtures

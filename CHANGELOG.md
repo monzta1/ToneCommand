@@ -4,6 +4,15 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Measured guitar-settings batch caller
+- Add a separate exclusive three-setting caller for the already measured
+  Amp, Drive, Chorus, Delay and Reverb controls through the shared request,
+  Review, Confirm and SEND flow. Retain the old scopes and default read-only
+  connection. No new parameter, model, bypass/level, scene/controller or Store
+  permission. Keep native qualification distinct from synthetic tests.
+- Reuse the generic batch preview and add scope, consent, partial-write,
+  no-retry, baseline-preservation, legacy-caller and UI regression cases.
+
 ### Active Analog Stereo Chorus and T808 Mod Drive settings
 - Preserve either initial bypass state for the existing measured Chorus1/A
   and Drive1/A

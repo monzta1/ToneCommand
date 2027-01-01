@@ -21,7 +21,7 @@ from .current_writer import CurrentSoundWriter
 from .model_writer import ModelCurrentWriter
 from .staged_model_writer import StagedModelWriter
 from .batch_settings import BatchSettingsWriter
-from .batch_profiles import BATCH_WRITER_TYPES,MultiFamilySettingsWriter,scope_for
+from .batch_profiles import BATCH_WRITER_TYPES,MultiFamilySettingsWriter,GuitarSettingsWriter,scope_for
 from .edit_workflow import EditWorkflow
 
 OTHER_WRITER_FLAGS = ('TONECOMMAND_AXEFX3_REVIEWED_AMP',
@@ -44,10 +44,12 @@ def configured_writer():
     staged = os.environ.get('TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302') == '1'
     batch = os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302') == '1'
     multi = os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302') == '1'
+    guitar = os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302') == '1'
     release3302 = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_3302') == '1'
-    if ai or transitions or models or staged or batch or multi:
-        if sum((ai,transitions,models,staged,batch,multi))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS):
+    if ai or transitions or models or staged or batch or multi or guitar:
+        if sum((ai,transitions,models,staged,batch,multi,guitar))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS):
             return None
+        if guitar:return GuitarSettingsWriter
         if multi:return MultiFamilySettingsWriter
         if batch:return BatchSettingsWriter
         return StagedModelWriter if staged else ModelCurrentWriter if models else CurrentSoundWriter if transitions else SettingsWriter
@@ -69,7 +71,8 @@ def connect(chassis):
     staged=os.environ.get('TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302')=='1'
     batch=os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302')=='1'
     multi=os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302')=='1'
-    if (ai or transitions or models or staged or batch or multi) and (sum((ai,transitions,models,staged,batch,multi))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
+    guitar=os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302')=='1'
+    if (ai or transitions or models or staged or batch or multi or guitar) and (sum((ai,transitions,models,staged,batch,multi,guitar))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
         raise ReadOnly('The shared AI writer cannot overlap another writer')
     if not enabled():
         from .adapter import AxeFxIII
@@ -166,7 +169,9 @@ def register(app, host):
                     batch=type(dev) in BATCH_WRITER_TYPES,
                     batch_scope=scope_for(dev).name if type(dev) in BATCH_WRITER_TYPES else None,
                     batch_limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1,
-                    reason='Use the request field for up to three measured existing Amp/Delay/Reverb settings.'
+                    reason='Use the request field for up to three measured existing Amp/Drive/Chorus/Delay/Reverb settings.'
+                        if type(dev) is GuitarSettingsWriter else
+                        'Use the request field for up to three measured existing Amp/Delay/Reverb settings.'
                         if type(dev) is MultiFamilySettingsWriter else
                         'Use the request field for one or two existing Reverb1/A Time and Mix adjustments.'
                         if type(dev) is BatchSettingsWriter else

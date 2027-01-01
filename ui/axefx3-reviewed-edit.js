@@ -245,7 +245,9 @@ window.AFX3ReviewedEdit = (() => {
         :tcText("Transmission was not verified. Keep external audio muted and inspect the device before continuing.");
     node('reversebody').textContent=tcText("Edit buffer only; nothing is permanently stored. No automatic Undo.");
   }
-  const readonlyNote=()=>metadata?.batch_scope==='amp-delay-reverb'
+  const readonlyNote=()=>metadata?.batch_scope==='guitar-settings'
+    ?tcText("General controls remain read-only. Request up to three measured existing Amp, Drive, Chorus, Delay or Reverb settings through one REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
+    :metadata?.batch_scope==='amp-delay-reverb'
     ?tcText("General controls remain read-only. Request up to three measured existing Amp, Delay or Reverb settings through one REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
     :metadata?.batch
     ?tcText("General controls remain read-only. Request one or two existing Reverb Time/Mix settings through one REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
