@@ -535,11 +535,11 @@ def build_home(readme: str, release: dict) -> None:
 
     hero = f"""
 <aside class="newsbar">
-  <p><strong>New in 1.6.11</strong> FM9 preset numbers can match FM9-Edit on units
-  that count from 0, with one setting. Axe-Fx III owners can try more requests in
-  words: up to three measured Amp, Drive, Chorus, Delay or Reverb settings in one
-  review, behind opt-in flags. Thanks to Axelman8 for the Axe-Fx III work.
-  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.11">What's new</a></p>
+  <p><strong>New in 1.6.12</strong> Axe-Fx III owners can choose a Dyna-Cab cabinet and
+  microphone, and move the mic, in words, through Review and Send, behind an
+  opt-in flag. Any player can compare two uploaded WAV recordings in the
+  Compare panel. Thanks to Axelman8 for both.
+  <a href="https://github.com/monzta1/ToneCommand/releases/tag/v1.6.12">What's new</a></p>
 </aside>
 
 <section class="hero2">
