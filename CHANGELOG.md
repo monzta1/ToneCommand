@@ -4,6 +4,27 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Added
+- Every store to an FM9 preset slot backs the slot up first (#350): store,
+  install, gallery install, rename, clear, compose and restore. The slot's
+  complete dump is read from the unit (fn 0x03, answered with the
+  0x77/0x78/0x79 stream), written to
+  `~/.tonecommand/backups/<date>/<wire>-<name>.syx` and parsed back from disk
+  before the store goes ahead. If the backup cannot be taken the store is
+  refused and nothing is sent; an `<EMPTY>` slot needs no backup. Results
+  say what was replaced and where the copy went. `GET /api/backups` lists
+  the copies and `POST /api/backups/restore` stores a slot's newest (or a
+  named) backup back through the same whitelist, backing up first again.
+  The read request has its own send guard; the main allowlist, the store
+  whitelist and the never-brick guard are unchanged. The fn 0x03 read is
+  adapted from FracTone (MIT). On a real FM9 it returns each slot's own
+  stored body, but the dump header names preset 0x7F 0x00 for every slot,
+  not the slot asked for. So a backup is tied to its slot by the dump's
+  embedded name matching the slot's name, and a mismatch refuses the store.
+  Checked read-only on a unit: slots 0, 510 and 511 each returned their own
+  name and bytes, two reads were identical, and the loaded preset and an
+  unsaved edit were untouched. `tools/read_slot_dump.py` runs that check.
+
 ### Manual recording comparison
 - Add authorized, bounded PCM WAV uploads to the existing shared measurement
   service. Reuse its validity, bands, LUFS/stereo/dynamics and named-baseline

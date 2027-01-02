@@ -2,8 +2,8 @@
 
 The second irreversible operation in the product, and unlike the first it
 destroys rather than overwrites: a store replaces a preset with the one you are
-holding, this replaces it with nothing. There is no undo, no snapshot and no
-copy kept anywhere.
+holding, this replaces it with nothing. There is no undo and no snapshot;
+since #350 the store backs the slot up first.
 
 An empty slot is not "a preset with no blocks". The FM9 marks one in its NAME
 field, `"<EMPTY>\\0"` over the first 8 bytes with the tail of the old name left
@@ -152,7 +152,9 @@ def test_the_reply_names_what_was_destroyed(client):
     name = clear_slot.describe(server._fm9, 1)["name"]
     r = client.post("/api/clear-slot",
                     json={"slot": 1, "confirm_name": name}).json()
-    assert name in r["detail"] and "there is no" in r["detail"]
+    # #350: the store backed the slot up first, and the reply says where.
+    assert name in r["detail"] and r["backup"]["path"] in r["detail"]
+    assert r["backup"]["replaced"] == name
 
 
 def test_the_preset_browser_cache_is_dropped(client):

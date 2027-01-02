@@ -313,6 +313,39 @@ def build_store_preset(preset_number: int) -> list[int]:
     ])
 
 
+#: Read a STORED preset's complete dump (#350). The unit answers with the
+#: 0x77 header, 0x78 chunks and 0x79 footer that fm9.presetfile parses.
+#: A read: nothing is written. Adapted from FracTone (MIT,
+#: GreyManSoftware/fractone, FractalSysExCodec.CreateStoredPresetRequest).
+#: Confirmed read-only on this project's FM9 on 2027-01-02: each slot's own
+#: stored body, two reads byte-identical, the loaded preset and an unsaved
+#: edit untouched.
+FN_STORED_PRESET_READ = 0x03
+
+#: The preset field the unit writes in the 0x77 header of an fn 0x03 reply:
+#: 0x7F 0x00 (16256) for every slot, not the slot asked for. Measured on this
+#: project's FM9 on 2027-01-02: slots 0, 510 and 511 each came back with
+#: their own stored name and distinct bytes under this same header.
+STORED_DUMP_HEADER_SLOT = 0x3F80
+
+
+def stored_dump_header_ok(header_slot: int, preset: int) -> bool:
+    """A stored-preset reply names either the preset itself (the simulator,
+    older captures) or the unit's fixed 0x7F 0x00 marker."""
+    return header_slot in (preset, STORED_DUMP_HEADER_SLOT)
+
+
+def build_get_stored_preset(preset_number: int) -> list[int]:
+    """fn 0x03 [hi septet, lo septet]: ask for a stored preset's dump.
+
+    Big-endian septets, the same order as the dump header's preset field.
+    """
+    if not 0 <= preset_number < PRESET_COUNT:
+        raise ValueError(f"preset {preset_number} is out of range 0-{PRESET_COUNT - 1}")
+    return envelope(FN_STORED_PRESET_READ,
+                    [(preset_number >> 7) & 0x7F, preset_number & 0x7F])
+
+
 # --- grid protocol (community, FM9 6 rows x 14 cols) ---
 
 GRID_ROWS = 6

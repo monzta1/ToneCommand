@@ -13,7 +13,7 @@ its unchanged captures-folder path contract; it reuses `measure.compare()`.
 UI labels the selected baseline/difference direction, missing facts, acquisition
 failures and identical content. It lives inside the existing Compare popover;
 old A/B recall behavior is unchanged. No AI, capture, adjustment or tone score.
-`server.py` has9,505 lines. Public/consuming integration and browser evidence
+`server.py` has9,611 lines. Public/consuming integration and browser evidence
 are separate. See docs/MANUAL-RECORDING-COMPARISON.md.
 
 ## Native Dyna-Cab requests through the shared workflow,2 January2027
