@@ -295,6 +295,9 @@ def _table(sim) -> list[dict]:
     rows = [
         ("GET", "/", {}, None, None),
         ("GET", "/logo.png", {}, None, None),
+        ("GET", "/measure-compare.js", {}, None, None),
+        ("GET", "/measure-compare.css", {}, None, None),
+        ("POST", "/api/measure/upload", {}, {"data": "", "authorized": True}, None),
         ("GET", "/axefx3-reviewed-edit.js", {}, None, None),
         ("GET", "/api/axefx3/edit/state", {}, None, None),
         ("POST", "/api/axefx3/edit/discard", {}, None, None),

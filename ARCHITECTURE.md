@@ -1,5 +1,21 @@
 # Architecture
 
+## Manual recording uploads through shared measurement,2 January2027
+
+One authenticated upload endpoint validates a bounded 16-bit PCM WAV snapshot
+and calls the existing `fm9.measure.measure()` with an in-memory stream. No
+second FFT/loudness engine, decoder download, filesystem path or device adapter.
+Only measurements/fingerprints enter a bounded32-record in-memory cache, with
+15-minute reuse expiry. Expired entries are reclaimed on the next operation;
+no background service or persistent file is introduced. One analysis at a time.
+The existing `/api/measure` accepts two opaque upload IDs as an alternative to
+its unchanged captures-folder path contract; it reuses `measure.compare()`.
+UI labels the selected baseline/difference direction, missing facts, acquisition
+failures and identical content. It lives inside the existing Compare popover;
+old A/B recall behavior is unchanged. No AI, capture, adjustment or tone score.
+`server.py` has9,498 lines. Public/consuming integration and browser evidence
+are separate. See docs/MANUAL-RECORDING-COMPARISON.md.
+
 ## Separate measured guitar-settings caller,1 January2027
 
 `GuitarSettingsWriter` is an exact caller tag inheriting the existing preserving
