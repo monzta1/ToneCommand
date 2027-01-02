@@ -13,8 +13,8 @@ mid-session.
 
 Slot numbers are reported both ways: the WIRE number this tool and the MIDI
 protocol use (0-511) and the number FM9-Edit and the front panel show for the
-same slot (1-512). They differ by one, and confusing them is how the wrong
-preset gets cleared.
+same slot (1-512, or 0-511 when the preset numbering setting starts at 0,
+#349). Confusing them is how the wrong preset gets cleared.
 
 A slot is empty when the FM9 names it "<EMPTY>" - the device's own marker,
 not a guess. Cleared slots usually carry a ghost: the tail of the name that

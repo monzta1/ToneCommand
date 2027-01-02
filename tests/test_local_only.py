@@ -1,7 +1,6 @@
 """#291: the server answers only to this machine, refuses cross-origin
 writes, and Gig Lock waits for a write already in progress."""
 import threading
-import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -73,11 +72,37 @@ def _in_thread(fn):
     return t, out
 
 
-def test_gig_lock_waits_for_the_write_in_progress(client):
+def _observed_lock(monkeypatch):
+    """Signal actual request lock entry, not elapsed scheduler time."""
+    lock, waiting = threading.Lock(), threading.Event()
+    owner = threading.get_ident()
+
+    class ObservedLock:
+        def acquire(self, *args, **kwargs):
+            if threading.get_ident() != owner:
+                waiting.set()
+            return lock.acquire(*args, **kwargs)
+
+        def release(self):
+            return lock.release()
+
+        def __enter__(self):
+            self.acquire()
+            return self
+
+        def __exit__(self, *args):
+            self.release()
+
+    monkeypatch.setattr(server, "_lock", ObservedLock())
+    return waiting
+
+
+def test_gig_lock_waits_for_the_write_in_progress(client, monkeypatch):
+    waiting = _observed_lock(monkeypatch)
     server._lock.acquire()                        # a write holding the rig
     try:
         t, out = _in_thread(lambda: client.post("/api/gig", json={"on": True}))
-        time.sleep(0.3)
+        assert waiting.wait(5), "Gig Lock never reached the held device lock"
         assert t.is_alive(), "Gig Lock answered while a write was still sending"
         assert server._gig_mode["on"] is True     # nothing new may start
     finally:
@@ -110,12 +135,13 @@ def test_switching_gig_lock_off_does_not_wait(client):
     ("/api/apply", WRITE),
     ("/api/level-adjust", {"text": "turn everything down 3 dB"}),
 ])
-def test_a_write_queued_behind_the_lock_refuses_once_gig_lock_is_on(client, path, body):
+def test_a_write_queued_behind_the_lock_refuses_once_gig_lock_is_on(client, path, body, monkeypatch):
     """It passed its own Gig Lock check, then waited for the rig."""
+    waiting = _observed_lock(monkeypatch)
     server._lock.acquire()
     try:
         t, out = _in_thread(lambda: client.post(path, json=body))
-        time.sleep(0.3)
+        assert waiting.wait(5), "Request never reached the held device lock"
         assert t.is_alive()
         server._gig_mode["on"] = True
     finally:

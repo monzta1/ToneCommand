@@ -1,8 +1,9 @@
 """Opt-in one-edit host wiring, separate from the generic FM9 executor.
 
-Default connections stay read-only. Only an explicitly selected AmpWriter
-on the existing III connection can enter the reviewed bridge. No AI, model,
-grid, Store, retry, rollback or automatic SEND.
+Default connections stay read-only. Only an explicitly selected measured
+writer on the existing III connection can enter the reviewed bridge. The
+separate model opt-in admits only measured resets. No grid, Store, retry,
+rollback or automatic SEND.
 """
 import os
 
@@ -16,7 +17,13 @@ from .amp_writer import AmpWriter, AmpReadbackError
 from .beta5_amp_writer import Beta5AmpWriter
 from .release3302_amp_writer import Release3302AmpWriter
 from .settings_writer import SettingsWriter, SettingsReadbackError
+from .current_writer import CurrentSoundWriter
+from .model_writer import ModelCurrentWriter
+from .staged_model_writer import StagedModelWriter
+from .batch_settings import BatchSettingsWriter
+from .batch_profiles import BATCH_WRITER_TYPES,MultiFamilySettingsWriter,GuitarSettingsWriter,scope_for
 from .edit_workflow import EditWorkflow
+from .dynacab_planning import DynaCabBatchWriter, SOURCE_CHOICES
 
 OTHER_WRITER_FLAGS = ('TONECOMMAND_AXEFX3_REVIEWED_AMP',
     'TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5', 'TONECOMMAND_AXEFX3_REVIEWED_AMP_3302',
@@ -33,9 +40,22 @@ def configured_writer():
     legacy = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP') == '1'
     beta5 = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5') == '1'
     ai = os.environ.get('TONECOMMAND_AXEFX3_AI_3302') == '1'
-    if ai:
-        return None if any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS) else SettingsWriter
+    transitions = os.environ.get('TONECOMMAND_AXEFX3_AI_TRANSITIONS_3302') == '1'
+    models = os.environ.get('TONECOMMAND_AXEFX3_AI_MODELS_3302') == '1'
+    staged = os.environ.get('TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302') == '1'
+    batch = os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302') == '1'
+    multi = os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302') == '1'
+    guitar = os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302') == '1'
+    dynacab = os.environ.get('TONECOMMAND_AXEFX3_AI_DYNACAB_3302') == '1'
     release3302 = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_3302') == '1'
+    if ai or transitions or models or staged or batch or multi or guitar or dynacab:
+        if sum((ai,transitions,models,staged,batch,multi,guitar,dynacab))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS):
+            return None
+        if dynacab:return DynaCabBatchWriter
+        if guitar:return GuitarSettingsWriter
+        if multi:return MultiFamilySettingsWriter
+        if batch:return BatchSettingsWriter
+        return StagedModelWriter if staged else ModelCurrentWriter if models else CurrentSoundWriter if transitions else SettingsWriter
     if release3302:
         return Release3302AmpWriter if not (legacy or beta5) else None
     if legacy == beta5:  # Neither, or conflicting explicit selections: no writer.
@@ -48,8 +68,15 @@ def connect(chassis):
     if sum(os.environ.get(flag) == '1' for flag in ('TONECOMMAND_AXEFX3_REVIEWED_AMP',
             'TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5', 'TONECOMMAND_AXEFX3_REVIEWED_AMP_3302')) > 1:
         raise ReadOnly('Select only one explicitly measured Amp experiment')
-    if (os.environ.get('TONECOMMAND_AXEFX3_AI_3302') == '1'
-            and any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
+    ai=os.environ.get('TONECOMMAND_AXEFX3_AI_3302')=='1'
+    transitions=os.environ.get('TONECOMMAND_AXEFX3_AI_TRANSITIONS_3302')=='1'
+    models=os.environ.get('TONECOMMAND_AXEFX3_AI_MODELS_3302')=='1'
+    staged=os.environ.get('TONECOMMAND_AXEFX3_AI_STAGED_MODELS_3302')=='1'
+    batch=os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302')=='1'
+    multi=os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302')=='1'
+    guitar=os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302')=='1'
+    dynacab=os.environ.get('TONECOMMAND_AXEFX3_AI_DYNACAB_3302')=='1'
+    if (ai or transitions or models or staged or batch or multi or guitar or dynacab) and (sum((ai,transitions,models,staged,batch,multi,guitar,dynacab))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
         raise ReadOnly('The shared AI writer cannot overlap another writer')
     if not enabled():
         from .adapter import AxeFxIII
@@ -77,6 +104,31 @@ class Transition(Preparation):
 class Confirmation(Transition):
     target_confirmed: StrictBool
     external_audio_muted: StrictBool
+    acknowledge_channel_reset: StrictBool = False
+
+
+class BatchTransition(Transition):
+    actions: list[dict] = Field(min_length=1,max_length=2)
+
+
+class BatchConfirmation(Confirmation):
+    actions: list[dict] = Field(min_length=1,max_length=2)
+
+
+class MultiBatchTransition(Transition):
+    actions: list[dict] = Field(min_length=1,max_length=3)
+
+
+class MultiBatchConfirmation(Confirmation):
+    actions: list[dict] = Field(min_length=1,max_length=3)
+
+
+class DynaBatchTransition(Transition):
+    actions: list[dict] = Field(min_length=1,max_length=4)
+
+
+class DynaBatchConfirmation(Confirmation):
+    actions: list[dict] = Field(min_length=1,max_length=4)
 
 
 def register(app, host):
@@ -124,9 +176,23 @@ def register(app, host):
             dev = selected()
             if dev is None:
                 return dict(configured=False, available=False)
-            if type(dev) is SettingsWriter:
+            if type(dev) is DynaCabBatchWriter:
+                return dict(configured=True,available=False,ai_planning=True,batch=True,
+                    batch_scope='dynacab',batch_limit=4,cabinet_sources=[dict(c) for c in SOURCE_CHOICES],
+                    reason='Request native Dyna-Cab changes through the shared Review, Confirm and SEND. Cab1/A/IR1 only; no Store.')
+            if type(dev) in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES):
                 return dict(configured=True, available=False, ai_planning=True,
-                    reason='Use the request field for one measured current-sound adjustment.')
+                    batch=type(dev) in BATCH_WRITER_TYPES,
+                    batch_scope=scope_for(dev).name if type(dev) in BATCH_WRITER_TYPES else None,
+                    batch_limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1,
+                    reason='Use the request field for up to three measured existing Amp/Drive/Chorus/Delay/Reverb settings.'
+                        if type(dev) is GuitarSettingsWriter else
+                        'Use the request field for up to three measured existing Amp/Delay/Reverb settings.'
+                        if type(dev) is MultiFamilySettingsWriter else
+                        'Use the request field for one or two existing Reverb1/A Time and Mix adjustments.'
+                        if type(dev) is BatchSettingsWriter else
+                        'Use the request field for one measured setting, effect bypass or existing scene recall.'
+                        if type(dev) in (CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter) else 'Use the request field for one measured current-sound adjustment.')
             try:
                 dev._identity()  # Exact measured identity, never just a version label.
                 preset, scene, blocks = dev.current_preset(), dev.current_scene(), dev.status_dump()
@@ -149,6 +215,9 @@ def register(app, host):
 
     @app.post('/api/axefx3/edit/prepare')
     def prepare(body: Preparation, request: Request):
+        if type(selected()) in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES):
+            flow.discard()
+            return refused('Use the request field to prepare AI edits through the planner')
         # This is manual bounded editing, not permission to enter the III AI
         # planner or to bypass a pending plan for another device.
         if host._plan_revisions:
@@ -161,19 +230,29 @@ def register(app, host):
         result['summary'] = 'One reviewed Amp 1/A edit. Other scenes sharing A may change. No Store or automatic Undo.'
         result['device'] = dict(preset=dict(number=result['expected_preset'], name=''),
                                 scene=dict(number=result['expected_scene']))
-        result['values'] = {result['actions'][0]['param']:result['change']['before']}
+        param=result['actions'][0]['param']
+        result['values'] = {param:result['change']['before']} if param else {}
         return result
 
     @app.post('/api/axefx3/edit/review')
-    def review(body: Transition, request: Request):
+    def review(body: Transition | BatchTransition | MultiBatchTransition | DynaBatchTransition, request: Request):
+        dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
+        if len(body.actions)>limit:
+            flow.discard();return refused('This writer does not accept that many actions per review',422)
         return call(request, 'review', **body.model_dump())
 
     @app.post('/api/axefx3/edit/confirm')
-    def confirm(body: Confirmation, request: Request):
+    def confirm(body: Confirmation | BatchConfirmation | MultiBatchConfirmation | DynaBatchConfirmation, request: Request):
+        dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
+        if len(body.actions)>limit:
+            flow.discard();return refused('This writer does not accept that many actions per review',422)
         return call(request, 'confirm', **body.model_dump())
 
     @app.post('/api/axefx3/edit/send')
-    def send(body: Confirmation, request: Request):
+    def send(body: Confirmation | BatchConfirmation | MultiBatchConfirmation | DynaBatchConfirmation, request: Request):
+        dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
+        if len(body.actions)>limit:
+            flow.discard();return refused('This writer does not accept that many actions per review',422)
         return call(request, 'send', **body.model_dump())
 
     @app.post('/api/axefx3/edit/discard')

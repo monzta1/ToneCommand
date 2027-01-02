@@ -67,7 +67,8 @@ def page_script() -> str:
 def test_the_page_has_one_application_script_and_local_language_assets():
     scripts = page_scripts()
     assert len(scripts.inline) == 1
-    assert scripts.external == ["/language/i18next.min.js", "/language/tc-language.js", "/axefx3-reviewed-edit.js"]
+    assert scripts.external == ["/language/i18next.min.js", "/language/tc-language.js", "/measure-compare.js", "/axefx3-reviewed-edit.js"]
+    assert '<script src="/measure-compare.js" defer></script>' in UI.read_text(encoding='utf-8')
     page = UI.read_text(encoding='utf-8')
     assert page.index('<script src="/axefx3-reviewed-edit.js"></script>') < page.index('<script>')
     assert "if (!window.AFX3ReviewedEdit) throw new Error(" in page

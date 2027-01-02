@@ -1,7 +1,7 @@
 """Unregistered preparation for an app REVIEW/CONFIRM/SEND bridge.
 
-Explicitly injected NameWriter OR AmpWriter, one action, one existing
-connection. Never opens ports, combines writers, enables capabilities,
+Explicitly injected measured writer, one action, one existing connection.
+Never opens ports, combines connections, enables generic capabilities,
 registers routes, calls an AI or invokes the generic FM9 executor.
 """
 from dataclasses import dataclass
@@ -17,10 +17,16 @@ from .release3302_amp_writer import Release3302AmpWriter
 from .name_edits import NameEdit
 from .name_writer import NameWriter
 from .settings_writer import SettingEdit, SettingsWriter
+from .current_writer import TransitionEdit, CurrentSoundWriter
+from .model_writer import ModelEdit,ModelCurrentWriter
+from .staged_model_writer import StagedModelWriter
+from .batch_settings import BatchSettingsWriter,BatchReview
+from .batch_profiles import BATCH_WRITER_TYPES,scope_for
 
 
 def _expires(review):
-    return review.expires if type(review.edit) is SettingEdit else review._expires
+    if type(review) is BatchReview:return review.expires
+    return review.expires if type(review.edit) in (SettingEdit,TransitionEdit,ModelEdit) else review._expires
 
 FIELDS = dict(kind=None, block=None, instance=1, param=None, value=None,
               bypassed=None, type_name=None, position=None, ref=None,
@@ -108,7 +114,7 @@ class EditWorkflow:
 
     def _context(self, writer, preset, scene):
         if (self._gig_locked() is not False or self._selected() is not writer
-                or type(writer) not in (NameWriter, AmpWriter, Beta5AmpWriter, Release3302AmpWriter, SettingsWriter)
+                or type(writer) not in (NameWriter, AmpWriter, Beta5AmpWriter, Release3302AmpWriter, SettingsWriter, CurrentSoundWriter, ModelCurrentWriter, StagedModelWriter,*BATCH_WRITER_TYPES)
                 or writer._closed or writer._uncertain or writer.chassis != 'mk2'):
             raise ReadOnly('Selected measured writer, Gig Lock off and a certain open connection required')
         if type(scene) is not int or scene not in range(1, 9):
@@ -121,12 +127,13 @@ class EditWorkflow:
     def _view(self, pending):
         change = dict(pending.review.preview(), executable=False)
         return dict(token=pending.token, plan_digest=pending.digest,
-                    actions=[json.loads(pending.action_json)], stage=pending.stage,
+                    actions=json.loads(pending.action_json) if type(pending.review) is BatchReview else [json.loads(pending.action_json)], stage=pending.stage,
                     expected_preset=pending.preset, expected_scene=pending.scene,
                     change=change, can_send=(pending.stage == 'confirm'
                                             and self._clock() < pending.armed_until),
                     stored=False, undo_available=False,
-                    warning='Edit buffer only. No automatic undo or physical limiter; other scenes may share the edited channel.')
+                    warning=change['warning'] if type(pending.edit) in (TransitionEdit,ModelEdit) or type(pending.review) is BatchReview else
+                        'Edit buffer only. No automatic undo or physical limiter; other scenes may share the edited channel.')
 
     def prepare(self, actions, *, expected_preset, expected_scene, whole_rig=False,
                 expected_writer=None, expected_observation=None):
@@ -137,23 +144,28 @@ class EditWorkflow:
             writer = self._selected()
             if expected_writer is not None and writer is not expected_writer:
                 raise ReadOnly('The selected connection changed during planning')
-            if type(writer) is SettingsWriter:
+            batch=type(writer) in BATCH_WRITER_TYPES
+            if batch:
+                from .settings_planning import batch_proposal
+                action,edit=batch_proposal(actions,expected_preset,expected_scene,scope_for(writer).name)
+            elif type(writer) in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter):
                 from .settings_planning import proposal as measured_proposal
-                action, edit = measured_proposal(actions, expected_preset)
+                action, edit = measured_proposal(actions, expected_preset, expected_scene)
             else:
                 action, edit = proposal(actions, expected_preset)
-            needed = SettingsWriter if type(edit) is SettingEdit else AmpWriter if type(edit) is AmpEdit else NameWriter
-            accepted = (AmpWriter, Beta5AmpWriter, Release3302AmpWriter) if needed is AmpWriter else (needed,)
+            needed = type(writer) if batch else ModelCurrentWriter if type(edit) is ModelEdit else CurrentSoundWriter if type(edit) is TransitionEdit else SettingsWriter if type(edit) is SettingEdit else AmpWriter if type(edit) is AmpEdit else NameWriter
+            accepted = (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter) if needed is SettingsWriter else (CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter) if needed is CurrentSoundWriter else (ModelCurrentWriter,StagedModelWriter) if needed is ModelCurrentWriter else (AmpWriter, Beta5AmpWriter, Release3302AmpWriter) if needed is AmpWriter else (needed,)
             if type(writer) not in accepted:
                 raise ReadOnly('Explicit matching writer injection required; no fallback or second connection')
             self._context(writer, expected_preset, expected_scene)
-            method = writer.review_setting if needed is SettingsWriter else writer.review_amp if needed is AmpWriter else writer.review_name
+            method = writer.review_settings if batch else writer.review_model if type(edit) is ModelEdit else writer.review_transition if type(edit) is TransitionEdit else writer.review_setting if type(edit) is SettingEdit else writer.review_amp if needed is AmpWriter else writer.review_name
             review = method(edit)  # Reads only. The opaque native review stays server-side.
             if expected_observation is not None:
-                if type(writer) is not SettingsWriter or json.loads(review.baseline)['state'] != expected_observation:
+                observed=json.loads(review.baseline) if type(review) is BatchReview else json.loads(review.baseline)['state']
+                if type(writer) not in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES) or observed != expected_observation:
                     raise ReadOnly('The current sound changed since the AI observation')
             self._context(writer, expected_preset, expected_scene)
-            digest = self._fingerprint([action])
+            digest = self._fingerprint(action if batch else [action])
             if type(digest) is not str or not digest.isascii() or not 1 <= len(digest) <= 128:
                 raise ValueError('A bounded app plan fingerprint is required')
             pending = _Pending(writer, edit, review, secrets.token_urlsafe(32), digest,
@@ -174,16 +186,19 @@ class EditWorkflow:
                 or expected_preset != pending.preset or type(expected_scene) is not int
                 or expected_scene != pending.scene or self._clock() >= _expires(pending.review)):
             raise ReadOnly('Missing, changed, out-of-order, expired or consumed review')
-        if type(pending.writer) is SettingsWriter:
+        if type(pending.writer) in BATCH_WRITER_TYPES:
+            from .settings_planning import batch_proposal
+            action,_=batch_proposal(actions,expected_preset,expected_scene,scope_for(pending.writer).name)
+        elif type(pending.writer) in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter):
             from .settings_planning import proposal as measured_proposal
-            action, _ = measured_proposal(actions, expected_preset)
+            action, _ = measured_proposal(actions, expected_preset, expected_scene)
         else:
             action, _ = proposal(actions, expected_preset)
         if self._canonical(action) != pending.action_json:
             raise ReadOnly('Actions changed since review; prepare a new revision')
         self._context(pending.writer, pending.preset, pending.scene)
         if (self._clock() >= _expires(pending.review)
-                or pending.writer._review is not pending.review):
+                or (getattr(pending.writer,'_batch_review',None) if type(pending.review) is BatchReview else pending.writer._review) is not pending.review):
             raise ReadOnly('Native review changed or expired during the transition')
         return pending
 
@@ -196,11 +211,13 @@ class EditWorkflow:
             return result
 
     def confirm(self, token, actions, plan_digest, *, expected_preset, expected_scene,
-                whole_rig=False, target_confirmed=False, external_audio_muted=False):
+                whole_rig=False, target_confirmed=False, external_audio_muted=False, acknowledge_channel_reset=False):
         with self._host_lock, self._lock:
             p = self._take('review', token, actions, plan_digest, expected_preset, expected_scene, whole_rig)
             if target_confirmed is not True or external_audio_muted is not True:
                 raise ReadOnly('Explicit target review and fully muted external monitoring required')
+            if type(p.edit) is ModelEdit and acknowledge_channel_reset is not True:
+                raise ReadOnly('Explicit replacement of shared Amp A voicing must be acknowledged')
             p.stage = 'confirm'
             p.armed_until = min(self._clock() + 8, _expires(p.review))
             result = self._view(p)
@@ -208,20 +225,31 @@ class EditWorkflow:
             return result
 
     def send(self, token, actions, plan_digest, *, expected_preset, expected_scene,
-             whole_rig=False, target_confirmed=False, external_audio_muted=False):
+             whole_rig=False, target_confirmed=False, external_audio_muted=False, acknowledge_channel_reset=False):
         with self._host_lock, self._lock:
             p = self._take('confirm', token, actions, plan_digest, expected_preset, expected_scene, whole_rig)
             if (target_confirmed is not True or external_audio_muted is not True
                     or self._clock() >= p.armed_until):
                 raise ReadOnly('Fresh confirmed target, mute and unexpired SEND arm required')
-            method = p.writer.apply_setting if type(p.edit) is SettingEdit else p.writer.apply_amp if type(p.edit) is AmpEdit else p.writer.apply_name
+            if type(p.edit) is ModelEdit and acknowledge_channel_reset is not True:
+                raise ReadOnly('Explicit replacement of shared Amp A voicing must be acknowledged')
+            method = p.writer.apply_settings if type(p.review) is BatchReview else p.writer.apply_model if type(p.edit) is ModelEdit else p.writer.apply_transition if type(p.edit) is TransitionEdit else p.writer.apply_setting if type(p.edit) is SettingEdit else p.writer.apply_amp if type(p.edit) is AmpEdit else p.writer.apply_name
             # The writer rereads its full baseline and rechecks expiry itself.
             # Unknown outcomes propagate unchanged; no catch, retry or restore.
-            out = method(p.review, external_audio_muted=True)
-            return dict(results=[dict(action=json.loads(p.action_json), ok=out['verified'],
-                                     detail='Verified in edit buffer; not stored; no automatic undo.')],
+            consent = dict(external_audio_muted=True)
+            if type(p.edit) is ModelEdit:
+                consent['acknowledge_channel_reset']=True
+            out = method(p.review, **consent)
+            applied=json.loads(p.action_json) if type(p.review) is BatchReview else [json.loads(p.action_json)]
+            result = dict(results=[dict(action=a, ok=out['verified'],
+                                     detail='Verified in edit buffer; not stored; no automatic undo.') for a in applied],
                         health=[], verified=out['verified'], sent=out['sent'], stored=False,
                         undo_available=False, stage='sent')
+            if type(p.review) is BatchReview:
+                result.update(batch=True,checked=out['checked'])
+            if type(p.edit) in (TransitionEdit,ModelEdit):
+                result['scene_maps_checked']=out['scene_maps_checked']
+            return result
 
     def discard(self):
         with self._host_lock, self._lock:

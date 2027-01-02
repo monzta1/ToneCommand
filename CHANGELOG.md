@@ -20,6 +20,192 @@ Notable changes to ToneCommand. Dates are UTC.
   adapted from FracTone (MIT) and is not yet confirmed on this project's
   own unit; `tools/read_slot_dump.py` exercises it read-only.
 
+### Manual recording comparison
+- Add authorized, bounded PCM WAV uploads to the existing shared measurement
+  service. Reuse its validity, bands, LUFS/stereo/dynamics and named-baseline
+  comparison. Keep the existing capture-path and scene-balance APIs unchanged.
+- Extend the shared Compare popover with reference/output inputs, baseline
+  selection, cancellation/stale-result protection and explicit missing facts.
+  Audio is not saved; measurements have bounded in-memory reuse. No device,
+  planner, capture adapter, automatic refinement or aggregate tone score.
+
+### Native Axe-Fx III Dyna-Cab request caller
+- Add an exclusive opt-in for existing Cab1/A/IR1 through the normal request,
+  Review, Confirm and SEND. Reuse the qualified native and shared batch writers
+  for up to four unique controls or one separate explicit mode change.
+- Keep Factory IR, User IR and Dyna-Cab distinct in a compact request selector;
+  unsupported IR requests clarify before planning. Show names and physical
+  units in the existing review. No hidden conversion, new transport, level,
+  routing, other channel/slot, controller, Store or default write permission.
+
+### Unregistered Axe-Fx III Dyna-Cab component
+- Record58 native cabinet choices and four microphones, keeping editor display
+  numbers separate from native ordinals. Add captured mode, cabinet, mic,
+  position and distance codecs for Cab1/A/IR1 on exact MK2 firmware33.02.
+- Reuse the preserving scalar transaction through closed internal type/display
+  hooks, with a separate DynaCabEdit output boundary. Preserve all old scalar
+  defaults, scopes, routes and permissions; no AI/GUI activation or Store.
+- Record independent editor/corpus and complete original-state restoration
+  evidence separately from pending TC-native and normal-workflow acceptance.
+
+### Axe-Fx III Dyna-Cab intent foundation
+- Keep Factory IR, User IR and native Dyna-Cab sources distinct. Add immutable
+  cabinet/microphone inventory metadata and descriptive placement intent with
+  exact context/missing-fact checks, never an IR fallback or write permission.
+- Add offline synthetic coverage. No native frames, installed catalog, AI/UI
+  activation, transport/endpoint, firmware promotion or hardware claim yet.
+
+## 1.6.11 (2027-01-01)
+
+### Measured guitar-settings batch caller
+- Add a separate exclusive three-setting caller for the already measured
+  Amp, Drive, Chorus, Delay and Reverb controls through the shared request,
+  Review, Confirm and SEND flow. Retain the old scopes and default read-only
+  connection. No new parameter, model, bypass/level, scene/controller or Store
+  permission. Keep native qualification distinct from synthetic tests.
+- Reuse the generic batch preview and add scope, consent, partial-write,
+  no-retry, baseline-preservation, legacy-caller and UI regression cases.
+- Record exact-source MK2 three-setting native apply, independent Axe-Edit
+  comparison, literal-zero restoration and original-bypass/eight-map checks.
+  Keep the known local Windows1314 fixture and consuming AI acceptance separate.
+
+### Active Analog Stereo Chorus and T808 Mod Drive settings
+- Preserve either initial bypass state for the existing measured Chorus1/A
+  and Drive1/A
+  scalar rows. Retain all model/channel/firmware/range/modifier/zero/display
+  and complete-preservation checks. No level, enable/model, scene/controller,
+  Store or MK1 promotion. Existing explicit profiles and mute requirement stay.
+- Add active/bypassed restoration, no-op/zero, preflight/display/uncertainty
+  and ordinary planner/Review/SEND regression cases. Native proof is separate.
+- Record exact-source MK2 native active edits, independent editor comparisons
+  and complete explicit restoration. Keep real-provider acceptance distinct.
+- Use the existing reader-only packet clock for the synchronous existing-scalar
+  fake fixture; assert native writer/review/scene clocks stay real. Production
+  timeouts and all negative/security checks are unchanged.
+
+### Optional three-setting Amp/Delay/Reverb proposal
+- Add a separate mutually exclusive caller for up to three distinct already
+  measured Amp Gain/Mid, Digital Mono Delay Time/Feedback/Mix and Small Room
+  Reverb Time/Mix settings. Reuse the same finite batch writer and normal
+  Request/Review/Confirm/SEND with one target/mute consent; preserve the older
+  two-setting Reverb profile and all single-edit profiles.
+- Show the actual requested blocks and SET count in the shared UI. No new
+  screen, model/scene/bypass/channel/controller/level/Store operation or MK1
+  qualification. Unknown/partial writes still latch without retry or Undo.
+
+### Active Digital Mono Delay settings
+- Retain either observed bypass state for existing Delay1/A Time, Feedback
+  and Mix on the exact measured MK2 profile. Keep both Tempo NONE dependencies,
+  modifier/model/channel/range checks, full preservation and muted consent.
+  No new model, bypass, level, scene, controller, Store or MK1 permission.
+
+### Optional Axe-Fx III two-setting Reverb proposal
+- Add one finite batch review for one or two existing Small Room Reverb1/A
+  Time/Mix settings through the ordinary AI/Review/Confirm/SEND workflow.
+  Explicit opt-in only, shared-channel warning, one target/mute consent,
+  complete preservation and stop-on-uncertainty. No new models, transitions,
+  levels, Store or MK1 qualification; existing single-setting profiles remain.
+- Use the existing module-local packet clock for the immediate fake CurrentSound
+  fixture after a hosted Windows scene-name read timed out. Native deadlines,
+  writer/review/permit clocks and missing/late/expired-response assertions stay.
+
+### Axe-Fx III reviewed-edit follow-ups
+- Separate shared Amp A replacement consent from target and external mute
+  confirmation; clear it whenever the review is invalidated or restarted.
+- AI writers prepare only through the planner. Expired AI proposals retain the
+  player's request and return to Request instead of bypassing AI preparation.
+- Name the142-word channel A reset boundary and retain the inner writer's
+  verified final state, so later non-reset changes inside that slice also stop
+  staged execution. No new model, parameter, firmware, Store or mute permissions.
+
+### Axe-Fx III multi-setting preparation
+- Prepare an unregistered component for up to eight distinct measured scalar
+  settings under one finite batch review. Reuse the preserving scalar writer
+  and existing ranges; stop and latch on uncertain or partial outcomes.
+- Add offline admission, consent, deadline, preservation and fault tests. App
+  integration remains pending; a two-setting native component and independent
+  editor/restoration test passed on MK2. No new
+  default write, model, scene, level, Store or unmuted-monitoring permissions.
+
+### Fixed
+- Preset numbers match FM9-Edit on units that count from 0 (#349). Some FM9s
+  show wire preset 3 as 003, others as 004, and the unit setting behind it is
+  not identified yet. Settings now has "Preset numbering starts at: 0 / 1"
+  (default 1, so nothing changes unless you set it). The header pill, preset
+  list, slot labels, store confirmations, install plan and "copy from preset
+  N" all follow it, and a number you type maps to the slot FM9-Edit shows
+  under it. Display only: the store whitelist stays in wire numbers and
+  allows exactly the same slots either way. The FM3 keeps its own numbering
+  (#308). Behaviour change: "copy from preset 6" used to mean wire 6 (shown
+  as 007 at the default); it now means the preset shown as 006. A digit
+  source sent straight to /api/copy-effects is still a wire number. Changing
+  the setting closes an open install plan instead of re-mapping its numbers.
+- Allow existing Small Room Reverb 1/A Time and Mix adjustments while the
+  effect is active, retaining bypassed support and the same exact MK2 profile.
+  No new model, bypass, level, scene, Store or unmuted-monitoring permission.
+  Native SET/readback, independent Axe-Edit and exact restoration evidence
+  is recorded in docs/AFX3-ACTIVE-REVERB.md.
+### CI
+- The macOS jobs (cli, and py314 on macOS) run and report but no longer
+  block the required `tests` check, while GitHub's hosted macOS arm64
+  runners are short of capacity and leave jobs unassigned. Linux, Windows,
+  Python 3.11 and 3.14 still gate. Temporary: macOS goes back in the gate
+  once GitHub's capacity notice is gone.
+
+- Add an opt-in, read-only Axe-Fx III modifier-label observer. Complete-state
+  observations bracket passive Source/Auto Engage/channel-scope text requests.
+  No default adapter, writer admission, route, controller SET or Store changes.
+
+### Tests
+- Give the four immediate fake-port III AI caller fixtures a module-local packet
+  observation clock. Host descheduling is not missing synthetic MIDI. Keep
+  real request/review deadlines and expiry-negative coverage unchanged.
+- Synchronize queued Gig Lock tests at actual lock entry instead of assuming
+  a request reaches the device lock within 0.3 seconds. Refusal assertions and
+  production locking remain unchanged. The portable shared fix is PR33.
+
+### Added
+- Add the separately observed active Double Verb Normal Amp1/A scalar
+  context to the shared Gain/Mid table without widening reset, engage,
+  Level, controller, Store or NAM authority. Native qualification is separate.
+- Reduce redundant scalar planning captures with one bracketed read-only
+  observation cohort. Keep independent displays, exact fixture checks and
+  all fresh Review/SEND preservation and output-permit boundaries unchanged.
+- Explain familiar Amp/Drive/effect names for currently available shared III
+  planner rows, without changing the table, schema, writer or admission scope.
+  The synthetic streaming test uses a modeled observation clock rather than
+  scheduler delays; production deadlines and deadline-negative tests stay intact.
+- Qualify the separately measured active Brit 800 context for the same two
+  preserving Gain/Mid rows. Retain the observed bypass state; no Amp engage,
+  Level, model, Store, controller or NAM permission is added.
+- Qualify preserving Gain/Mid on the bypassed Brit 800 2204 High Amp 1/A
+  fixture at the exact observed -12 dB word, reusing the shared table/writer
+  and normal AI stages. No automatic engage, level write, Store or NAM.
+- Qualify preserving Gain/Mid adjustments on the observed active Double Verb
+  Amp 1/A fixture at -12 dB, reusing the shared table/writer and AI flow.
+  No new model-reset, bypass, Level, controller, Store or NAM permission.
+  Record native/independent-editor preservation and real typed-request SEND,
+  including the retained post-SEND helper wording mismatch and full restoration.
+- Connect explicit active-Amp preparation to the ordinary AI/Review/SEND flow
+  behind a separate non-overlapping opt-in, with visible staging impact.
+  Record exact-source native, real-browser SEND, independent editor and saved
+  restoration acceptance in docs/AFX3-AI-ACTIVE-HARDWARE-20261210.md.
+- Prepare active Amp A model changes on the shared owner through an explicit
+  bypass-only stage, without level writes, automatic engage, Store or NAM.
+- Connect the two qualified Amp A model-reset choices to the shared AI and
+  Review/Confirm/SEND flow behind a separate non-overlapping opt-in. The
+  target confirmation explicitly acknowledges replacement of shared voicing.
+  Review shows the independently observed old/new model names, not an
+  unread or inferred FM9 type value.
+- Prepare an Amp A model-reset component on the shared current-sound owner,
+  retaining explicit reset consent and whole-state/eight-scene preservation.
+  Two measured models only; no app activation, Store or NAM.
+- Connect a separate Axe-Fx III transition opt-in to ordinary AI requests and
+  Review/Confirm/SEND. One qualified setting, bypass or existing scene recall;
+  preparation stays read-only. No full rig, model/channel choice or Store.
+- Prepare a shared current-sound owner for measured effect bypass and scene
+  recall. Review stays read-only; confirmed muted SEND verifies preservation
+  of all eight scene maps. Not registered or native-qualified by this slice.
 ### Docs
 - The Grok CLI backend needs the 1.x CLI for now: 2.x refuses the planner's
   JSON schema under Cursor-managed inference (#358).
@@ -65,6 +251,10 @@ Notable changes to ToneCommand. Dates are UTC.
   Axe-Edit comparison on 10 December.
 - Record the measured Axe-Fx III settings vocabulary and fixture conditions
   for shared planning and preservation. This data-only table enables no writes.
+### Tests
+- Synchronize queued Gig Lock tests at actual lock entry instead of assuming
+  a request reaches the device lock within 0.3 seconds. Refusal assertions and
+  production locking remain unchanged.
 
 ### Site
 - The /admin/metrics traffic page is current again. Its nightly numbers

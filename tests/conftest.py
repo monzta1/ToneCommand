@@ -75,6 +75,10 @@ def isolated_env(tmp_path, monkeypatch):
     # is pinned here for every module whether the test asks or not.
     monkeypatch.setenv("TONECOMMAND_STORE_SLOTS_FILE",
                        str(tmp_path / "store_slots.json"))
+    # #349: the owner's preset numbering choice relabels every slot, so a
+    # test that sets it must never write the developer's real file.
+    monkeypatch.setenv("TONECOMMAND_PRESET_NUMBERING_FILE",
+                       str(tmp_path / "preset_numbering.json"))
     # Fourth time, same lesson, and this one hangs rather than corrupts. Tests
     # reach get_fm9(), which opens the real MIDI port when one is there. With
     # the app running and holding that port, the whole suite blocks: it ran
@@ -110,6 +114,25 @@ def isolated_env(tmp_path, monkeypatch):
                  "CLAUDE_CLI_MODEL", "CLAUDE_API_MODEL"):
         monkeypatch.delenv(name, raising=False)
     return tmp_path / ".env"
+
+
+@pytest.fixture
+def axefx3_observation_clock(monkeypatch):
+    """An immediate fake port models packet time, not host scheduling delays.
+
+    Only explicitly requesting injected-port fixtures use this clock. Real
+    writer/review clocks and all production request deadlines stay unchanged.
+    Deadline-negative reader tests can still supply their own clock.
+    """
+    from types import SimpleNamespace
+    from devices.axefx3 import live_observation
+    ticks=[0]
+    def now():
+        ticks[0]+=1
+        return ticks[0]/1000
+    clock=SimpleNamespace(monotonic=now,sleep=lambda _:None)
+    monkeypatch.setattr(live_observation,'time',clock)
+    return clock
 
 
 @pytest.fixture

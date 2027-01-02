@@ -74,17 +74,27 @@ class SettingsReadbackError(RuntimeError):
 
 
 class _SettingsOutput(ObservationOutput):
+    EDIT_TYPE = SettingEdit
+
+    @staticmethod
+    def _checked_edit(edit):
+        return SettingEdit(edit.preset, edit.family, edit.param_id, edit.value)
+
+    @staticmethod
+    def _display_query(eid, pid):
+        return display_query(eid, pid)
+
     def __init__(self, port, chassis):
         super().__init__(port, chassis)
         self._permit = None
 
     @contextmanager
     def _once(self, edit, expires):
-        if (type(edit) is not SettingEdit or self._permit is not None
+        if (type(edit) is not self.EDIT_TYPE or self._permit is not None
                 or type(expires) not in (int, float) or not math.isfinite(expires)
                 or time.monotonic() >= expires):
             raise ReadOnly('One typed unexpired setting edit required')
-        checked = SettingEdit(edit.preset, edit.family, edit.param_id, edit.value)
+        checked = self._checked_edit(edit)
         self._permit = (threading.get_ident(), tuple(checked.frame()), expires)
         try:
             yield
@@ -95,7 +105,7 @@ class _SettingsOutput(ObservationOutput):
         frame = tuple(message.bytes()) if message.type == 'sysex' else ()
         if len(frame) == 14 and frame[5:8] == (1, 16, 0):
             eid, pid = shared.decode14(*frame[8:10]), shared.decode14(*frame[10:12])
-            if frame == tuple(display_query(eid, pid)):
+            if frame == tuple(self._display_query(eid, pid)):
                 self.guard.check(1)
                 return self._port.send(mido.Message('sysex', data=frame[1:-1]))
         permit = self._permit
@@ -116,9 +126,11 @@ class SettingsReview:
 
     def preview(self):
         before = json.loads(self.baseline)
+        fixture = measured.scalar_fixture(self.edit.family,
+            before['state']['bulk'][str(self.edit.fixture.effect_id)])
         return dict(preset=self.edit.preset, scene=before['state']['scene'],
             family=self.edit.family, channel='A', instance=1,
-            model=self.edit.fixture.model, control=self.edit.row.label,
+            model=fixture.model, control=self.edit.row.label,
             before=before['shown'], after=self.edit.value,
             shared_channel=True, stored=False,
             warning='Other scenes sharing channel A share this setting. Routing, levels and bypass stay unchanged.')
@@ -126,6 +138,13 @@ class SettingsReview:
 
 class SettingsWriter(LiveReader):
     """Opt-in component. Default adapter and generic executor stay unchanged."""
+    EDIT_TYPE = SettingEdit
+    REVIEW_TYPE = SettingsReview
+
+    @staticmethod
+    def _display_query(eid, pid):
+        return display_query(eid, pid)
+
     def __init__(self, ports=None, *, chassis='mk2'):
         if chassis != 'mk2':
             raise ReadOnly('Physical MK1 qualification is separate')
@@ -152,7 +171,7 @@ class SettingsWriter(LiveReader):
             raise ReadOnly('Exact firmware identity differs; no inherited write approval')
 
     def _text(self, eid, pid):
-        query = display_query(eid, pid)
+        query = self._display_query(eid, pid)
         def parse(data):
             if (len(data) != 58 or data[5:11] != query[6:12]
                     or data[18:20] != [32, 0] or data[52:-1] != [0]*5):
@@ -178,13 +197,17 @@ class SettingsWriter(LiveReader):
         multiplier = 1000 if edit.row.display == 'milliseconds' and match[2] == 's' else 1
         return float(match[1]) * multiplier
 
-    def _observe(self, edit):
-        self._identity()
-        state = self.capture().data()
+    def _setting_display(self, edit, state):
+        """Check one frozen cohort row and independent display, never a permit.
+
+        Planning brackets the whole read-only cohort with complete captures.
+        Review/SEND still call _observe for their own fresh complete checks.
+        """
         fixture, row = edit.fixture, edit.row
         eid = fixture.effect_id
         blocks = [b for b in state['status'] if b['effect_id'] == eid]
         words = state['bulk'].get(str(eid))
+        fixture = measured.scalar_fixture(edit.family, words)
         if (state['preset'][0] != edit.preset or len(blocks) != 1
                 or blocks[0]['channel'] != fixture.channel or blocks[0]['channels_supported'] != 4
                 or (fixture.bypassed is not None and blocks[0]['bypassed'] is not fixture.bypassed)
@@ -202,27 +225,33 @@ class SettingsWriter(LiveReader):
                 or not row.bulk_min <= shown <= row.bulk_max
                 or abs(row.from_word(words[row.word])-shown) > row.tolerance):
             raise ReadOnly('Independent display and whole-block setting disagree')
+        return shown
+
+    def _observe(self, edit):
+        self._identity()
+        state = self.capture().data()
+        shown = self._setting_display(edit, state)
         if self.capture().data() != state:
             raise ReadOnly('Complete observed state changed during display inspection')
         self._identity()
         return dict(state=state, shown=shown)
 
     def review_setting(self, edit):
-        if type(edit) is not SettingEdit:
-            raise ValueError('An explicit SettingEdit is required')
+        if type(edit) is not self.EDIT_TYPE:
+            raise ValueError(f'An explicit {self.EDIT_TYPE.__name__} is required')
         with self._lock:
             self._review = None
             before = self._observe(edit)
             if edit.row.max_delta is not None and abs(before['shown']-edit.value) > edit.row.max_delta + 1e-8:
                 raise ReadOnly('The measured Amp review permits at most one unit of change')
-            self._review = SettingsReview(edit, json.dumps(before, sort_keys=True), time.monotonic()+60)
+            self._review = self.REVIEW_TYPE(edit, json.dumps(before, sort_keys=True), time.monotonic()+60)
             return self._review
 
     def apply_setting(self, review, *, external_audio_muted=False):
         if external_audio_muted is not True:
             raise ReadOnly('Confirm muted external monitoring for this qualification component')
         with self._lock:
-            if (type(review) is not SettingsReview or review is not self._review
+            if (type(review) is not self.REVIEW_TYPE or review is not self._review
                     or time.monotonic() >= review.expires):
                 raise ReadOnly('Review is stale, foreign, consumed or expired')
             self._review = None

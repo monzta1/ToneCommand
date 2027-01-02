@@ -1,0 +1,19 @@
+.measure-compare {font: inherit; color: var(--text, #c2d5df); max-width: 100%;}
+.measure-compare p {font-size: .88em; line-height: 1.5; overflow-wrap: anywhere;}
+.measure-compare label {display: flex; flex-direction: column; gap: .45rem; margin: .8rem 0;}
+.measure-compare input[type=file], .measure-compare select {width: 100%; min-width: 0; box-sizing: border-box; color: inherit; background: var(--bg, #0b151e); border: 1px solid var(--line, #264251); padding: .6rem; font: inherit;}
+.measure-compare .mc-consent {flex-direction: row; align-items: flex-start;}
+.measure-compare .mc-consent input {flex-shrink: 0; margin-top: .3em;}
+.measure-compare .mc-consent input[type=checkbox] {width: auto; flex: 0 0 auto; padding: 0;}
+.measure-compare .mc-consent span {min-width: 0; flex: 1; white-space: normal;}
+.measure-compare input[type=file]::file-selector-button {font: inherit; color: var(--cyan, #00d9f7); background: var(--bg, #0b151e); border: 1px solid var(--line, #264251); border-radius: 4px; padding: .4rem .6rem; margin-right: .5rem; cursor: pointer;}
+.mc-buttons {display: flex; flex-wrap: wrap; gap: .5rem;}
+.mc-buttons button {font: inherit; padding: .6rem; cursor: pointer;}
+.mc-files, .mc-metrics {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: .8rem;}
+.mc-metrics section {border: 1px solid var(--line, #264251); padding: .7rem; min-width: 0;}
+.mc-direction {color: var(--cyan, #00d9f7);}
+.mc-table {overflow-x: auto;}
+.mc-table table {width: 100%; border-collapse: collapse; font-size: .9em;}
+.mc-table th, .mc-table td {text-align: left; padding: .5rem; border-bottom: 1px solid var(--line, #264251);}
+.comparepop:has(.recording-compare[open]) {top: auto; right: auto; width: min(660px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; box-sizing: border-box;}
+.recording-compare summary {cursor: pointer; color: var(--cyan, #00d9f7);}

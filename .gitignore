@@ -45,6 +45,8 @@ ir_service.json
 user_cabs.json
 # #221: the MIDI interface port this machine reaches its FM3 through.
 fm3_port.json
+# #349: where this owner's FM9 starts numbering presets (0 or 1).
+preset_numbering.json
 
 # generated site (site/build.py); deployed to Cloudflare Pages, never committed
 site/dist/

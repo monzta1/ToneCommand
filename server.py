@@ -34,7 +34,7 @@ from fm9.device import FM9, FM9NotFound, ReadOnly, get_cab_slots, get_store_slot
 from fm9.registry import Registry
 from fm9 import (acquire, ai_settings, artist_pack, axechange, bundlefile, cabfile,
                  describe, designs, diagnostics, editbuffer, gallery, gallery_install,
-                 gift_of_tone, health, installed_packs, measure, nam_intake, planner, presetfile,
+                 gift_of_tone, health, installed_packs, measure, measurement_uploads, nam_intake, planner, presetfile,
                  recipe_capture, recipes as recipebook, rigprofile, scratch_build, share,
                  sound_check, starter_template, tone_match)
 # `slots` is a local variable in more than one function here, so the module
@@ -230,7 +230,7 @@ log = logging.getLogger("tonecommand.server")
 # MIDI rescan otherwise) and held in the module-level `_fm9`, which the test
 # suite injects directly and which therefore stays.
 from dataclasses import dataclass as _dataclass
-from typing import Any as _Any
+from typing import Any as _Any, Literal
 
 
 @_dataclass
@@ -2344,6 +2344,7 @@ def state_text(snap: dict) -> str:
 
 class PromptBody(BaseModel):
     prompt: str
+    cabinet_source: Literal['factory_ir','user_ir','dynacab'] | None = None
     #: This request builds a WHOLE RIG rather than adjusting the loaded one.
     #: Set by the UI's request routing. It cannot be recovered from the
     #: actions: "add delay, reverb and a chorus" and "build me a Vai rig" are
@@ -2929,11 +2930,15 @@ def api_state():
             # #212: the page offers no sound-changing control for this device.
             snap["read_only"] = device_context().kind in ("fm3", "axefx3")
             if device_context().kind == 'axefx3':
-                from devices.axefx3.settings_writer import SettingsWriter
-                if type(adapter) is SettingsWriter:
+                from devices.axefx3.settings_planning import WRITER_TYPES
+                if type(adapter) in WRITER_TYPES:
                     snap['ai_current_sound'] = True
                     snap['read_only_reason'] = ('Manual controls stay read-only. Use the request field for one '
                         'measured current-sound adjustment through Review/Confirm/Send. No Store.')
+                    from devices.axefx3.dynacab_planning import DynaCabBatchWriter
+                    if type(adapter) is DynaCabBatchWriter:
+                        snap['read_only_reason'] = ('Request up to four native Dyna-Cab controls, or one separate explicit mode change. '
+                            'Cab 1/A/IR1 only. Shared scenes may change. No Store or automatic Undo.')
             # #40: on the FM3, block bypass and channel are proven writes, so
             # the page offers those two (and only those) on its block chips.
             snap["block_switching"] = device_context().kind == "fm3"
@@ -3809,9 +3814,11 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     # settings, block on/off, channel and scene. The planner is told so in
     # its context (FM3_PLAN_NOTE) and validate_action refuses anything else
     # before Review, in words.
+    if kind != "axefx3" and body.cabinet_source is not None:
+        return {"error": "Explicit cabinet-source selection is qualified only in the native Axe-Fx III caller; no IR fallback.", "read_only": True}
     if kind == "axefx3":
-        from devices.axefx3.settings_writer import SettingsWriter
-        if type(device_context().adapter) is SettingsWriter:
+        from devices.axefx3.settings_planning import WRITER_TYPES
+        if type(device_context().adapter) in WRITER_TYPES:
             from devices.axefx3.settings_planning import plan_for as iii_plan_for
             import sys as _iii_sys
             try:
@@ -5109,6 +5116,40 @@ def api_tone_dir_set(body: dict):
     return {"dir": d}
 
 
+def _preset_numbering_state() -> dict:
+    from fm9 import numbering
+    return {"start": numbering.get_numbering_start(),
+            "default": numbering.DEFAULT_START,
+            # #308: the FM3 numbers from its own class, never this setting
+            "applies": device_context().kind == "fm9",
+            "shown": proto.editor_offset()}
+
+
+@app.get("/api/preset-numbering")
+def api_preset_numbering_get():
+    """#349: where the owner's FM9 starts numbering presets, 0 or 1."""
+    return _preset_numbering_state()
+
+
+@app.post("/api/preset-numbering")
+def api_preset_numbering_set(body: dict):
+    """#349: set it. Display only: every wire number, the store whitelist
+    included, is untouched, so this can never change which slots a store
+    may reach, only the number they are shown and typed under."""
+    from fm9 import numbering
+    try:
+        start = numbering.set_numbering_start(body.get("start"))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if device_context().kind == "fm9":
+        proto.set_editor_offset(start)
+        # The cached preset list carries labels made under the old numbering.
+        for s in _preset_cache["slots"] or []:
+            s["editor"] = proto.editor_number(s["number"])
+            s["label"] = proto.slot_label(s["number"])
+    return _preset_numbering_state()
+
+
 # --- Gift of Tone gallery: device gate (#156) and verified fetch (#157) ---
 
 def _connected_for_gallery() -> tuple[str | None, str]:
@@ -5299,12 +5340,38 @@ def _capture_path(raw: str) -> Path | None:
     return p
 
 
+_measurement_uploads = measurement_uploads.Uploads()
+
+
+@app.get('/measure-compare.js')
+def measure_compare_script():
+    return FileResponse(resource_path('ui', 'measure-compare.js'), media_type='text/javascript')
+
+
+@app.get('/measure-compare.css')
+def measure_compare_style():
+    return FileResponse(resource_path('ui', 'measure-compare.css'), media_type='text/css')
+
+
+@app.post('/api/measure/upload')
+def api_measure_upload(body: dict):
+    try:
+        return _measurement_uploads.upload(body)
+    except measurement_uploads.UploadError as error:
+        return JSONResponse({'error': str(error)}, status_code=error.status)
+
+
 @app.post("/api/measure")
 def api_measure(body: dict):
     """The measurement ears on one capture (#101 #102 #103): validity
     first, then bands, loudness, stereo, dynamics and the findings the
     policy file enforces, each with its class and baseline. Reads the
     file; writes nothing; touches no device."""
+    if 'upload' in body or 'baseline_upload' in body:
+        try:
+            return _measurement_uploads.compare(body)
+        except measurement_uploads.UploadError as error:
+            return JSONResponse({'error': str(error)}, status_code=error.status)
     p = _capture_path(str(body.get("path") or ""))
     if p is None:
         return JSONResponse({"error": "say which capture: a .wav under the captures folder"},
@@ -6631,8 +6698,17 @@ def api_copy_effects_nl(body: dict):
         return JSONResponse(
             {"error": "not a copy request; say e.g. \"copy the delay and reverb "
                       "from the Periphery tone\""}, status_code=400)
+    source = parsed["source"]
+    if source.isdigit():
+        # #349: "from preset 6" is the number FM9-Edit shows, not the wire.
+        wire = proto.wire_from_editor(int(source))
+        if wire is None:
+            return JSONResponse(
+                {"error": f"no preset is numbered {source} on this unit"},
+                status_code=400)
+        source = str(wire)
     result = api_copy_effects(CopyEffectsBody(
-        source=parsed["source"], effects=parsed["effects"],
+        source=source, effects=parsed["effects"],
         scene_aware=parsed["scene_aware"]))
     # Fold the parse back in so the UI can say what it understood.
     if isinstance(result, JSONResponse):
@@ -8443,12 +8519,12 @@ def _chat_context() -> str:
     if _profile["loaded"]:
         return rigprofile.as_state_text(_profile["loaded"])
     if device_context().kind == 'axefx3':
-        from devices.axefx3.settings_writer import SettingsWriter
-        if type(device_context().adapter) is SettingsWriter:
+        from devices.axefx3.settings_planning import WRITER_TYPES
+        if type(device_context().adapter) in WRITER_TYPES:
             from devices.axefx3 import settings_planning as iii_planning
             with _lock:
                 context = iii_planning.inspect(device_context().adapter)
-            return iii_planning.SYSTEM + '\n' + iii_planning.plan_note(context)
+            return iii_planning.system_for(context) + '\n' + iii_planning.plan_note(context)
     with _lock:
         try:
             snap = snapshot(get_fm9())

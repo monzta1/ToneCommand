@@ -12,6 +12,11 @@ the Amp and isolated Phaser fixtures retain their measured bypass state.
 These conditions are not optional and a model roster does not expand them.
 No physical MK1 qualification is inferred.
 
+The later [Double Verb scalar qualification](AFX3-DOUBLEVERB-SETTINGS.md)
+adds one separately measured alternate for Gain/Mid only. The eight default
+fixtures, model resets and bypass eligibility are unchanged; the alternate
+requires active Double Verb/A at its exact observed -12 dB Level word.
+
 ## Evidence reused, not repeated
 
 The immutable fixture records link the hardware component PR for each family.
