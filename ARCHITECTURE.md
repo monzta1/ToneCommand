@@ -1,5 +1,45 @@
 # Architecture
 
+## Native Dyna-Cab requests through the shared workflow,2 January2027
+
+`dynacab_planning.py` supplies a strict recorded-catalog note, current-context
+inspection and all-or-none native action validator. Its explicit exclusive
+caller reuses both `BatchSettingsWriter` and the qualified `DynaCabWriter`;
+there is no second transaction or copied MIDI writer. Existing scalar batch
+types/defaults keep their own boundaries. Default connections stay read-only.
+The opt-in offers up to four Cab1/A/IR1 selector/placement edits, or one separate
+explicit mode change. Factory IR, User IR and native Dyna-Cab remain distinct
+in the existing request screen. Factory/User IR writes are not enabled by this
+caller and produce a clarification, never an IR fallback. The existing shared
+Review/Confirm/SEND shows server-owned names and units. No per-family screen,
+other slot/channel, level, bypass, routing, controller or Store permission.
+`server.py` has9,479 lines. Software, native caller and real-provider/browser
+acceptance are separate; see docs/AFX3-DYNACAB-REQUESTS.md.
+
+## Unregistered native Dyna-Cab component, 1 January 2027
+
+`dynacab_map.py` separates native names/ordinals from editor display numbers.
+`dynacab_writer.py` reuses SettingsWriter's existing preserving transaction via
+typed edit/review/display hooks, with its own closed five-control output type.
+Default scalar types, displays, routes and permissions remain unchanged. The
+component is unregistered, Cab1/A/IR1 and exact MK2 firmware only; native/GUI
+acceptance is distinct from editor captures and synthetic tests. No automatic
+mode change, second slot, level, route or Store. `server.py` remains9,472 lines.
+The recorded inventory consumes slice A's pure catalog contract; even a matching
+name/context does not grant execution or register the native component.
+See docs/AFX3-DYNACAB-NATIVE.md for source, scope and negative evidence.
+
+## Dyna-Cab metadata/intent boundary, 1 January 2027
+
+`devices/axefx3/dynacab_intent.py` is a pure, currently unconnected contract.
+It separates Factory/User IR sources from native Dyna-Cab, preserves microphone
+and descriptive placement intent, and reports missing inventory/context facts.
+Catalog metadata never grants native authority; execution remains unavailable.
+No address, scale, frame, endpoint, transport or new hardware permission is
+introduced. Existing cabinet paths remain unchanged. `server.py` remains9,472
+lines. Native controls, shared AI/GUI and independent hardware acceptance are
+separate later slices. See docs/AFX3-DYNACAB-FOUNDATION.md.
+
 ## Separate measured guitar-settings caller,1 January2027
 
 `GuitarSettingsWriter` is an exact caller tag inheriting the existing preserving

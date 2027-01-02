@@ -9,6 +9,33 @@ window.AFX3ReviewedEdit = (() => {
   const ticket=()=>currentPlan?.afx3_ticket;
   const detail=()=>ticket()?.change||currentPlan?.change;
   const isBatch=()=>detail()?.batch===true;
+  let cabinetSelect=null,cabinetWrap=null;
+  const planningChanged=active=>{if(cabinetSelect)cabinetSelect.disabled=active||busy;};
+  const cabinetSource=()=>metadata?.batch_scope==='dynacab'?cabinetSelect?.value||'dynacab':null;
+  function cabinetChoices(){
+    const show=metadata?.batch_scope==='dynacab';
+    if(!show&&!cabinetWrap)return;
+    if(!cabinetWrap){
+      cabinetWrap=document.createElement('div');cabinetWrap.className='afx3cabsource';cabinetWrap.hidden=true;
+      const label=document.createElement('label');label.textContent=tcText("Cabinet source");label.htmlFor='afx3cabsource';
+      cabinetSelect=document.createElement('select');cabinetSelect.id='afx3cabsource';cabinetSelect.className='devsel';
+      const hint=document.createElement('div');hint.className='hint';
+      hint.textContent=tcText("Factory IR, User IR and Dyna-Cab are distinct. This caller supports native Dyna-Cab only; other choices ask for clarification, never substitute an IR.");
+      cabinetSelect.onchange=()=>{invalidate();clearConsent();};
+      cabinetWrap.append(label,cabinetSelect,hint);
+      node('prompt').closest('.promptrow').insertAdjacentElement('afterend',cabinetWrap);
+    }
+    cabinetWrap.hidden=!show;
+    if(show&&!cabinetSelect.options.length){
+      for(const choice of metadata.cabinet_sources||[]){
+        const option=document.createElement('option');option.value=choice.value;
+        option.textContent=tcText(choice.label)+(choice.available?'':tcText(" (not enabled in this caller)"));
+        cabinetSelect.append(option);
+      }
+      cabinetSelect.value='dynacab';
+    }
+    cabinetSelect.disabled=busy||(typeof chatBusy==='boolean'&&chatBusy);
+  }
   const impactText=()=>isBatch()
     ?tcText("One reviewed batch on existing channel A; shared scenes use the changed settings.")
     :detail()?.amp_bypass_staging
@@ -206,6 +233,7 @@ window.AFX3ReviewedEdit = (() => {
       const value=s.device?.active==='axefx3'?await api('state'):null;
       if(context!==latestContext)return;  // A late response belongs to the old selection.
       metadata=value;
+      cabinetChoices();
       if(metadata?.available&&(!dirty||previous?.preset!==metadata.preset||previous?.scene!==metadata.scene)){
         node('afx3value').value=metadata.values[node('afx3control').value];dirty=false;
       }
@@ -223,7 +251,9 @@ window.AFX3ReviewedEdit = (() => {
   node('afx3value').oninput=()=>{dirty=true;invalidate();};
   node('afx3muted').onchange=consentChanged;
   node('afx3reset').onchange=consentChanged;
-  const railText=confirm=>confirm
+  const railText=confirm=>detail()?.source==='dynacab'
+    ?tcText("Review the explicit native Dyna-Cab changes. Other scenes sharing Cab A may change. No Store or automatic Undo.")
+    :confirm
     ?tcText("Confirm the exact target and external audio mute. Other scenes may share Amp channel A. No automatic Undo or measured loudness limit.")
     :tcText("Review this one edit before continuing. Nothing has been sent; other scenes may share Amp channel A.");
   function renderRail(){
@@ -245,7 +275,9 @@ window.AFX3ReviewedEdit = (() => {
         :tcText("Transmission was not verified. Keep external audio muted and inspect the device before continuing.");
     node('reversebody').textContent=tcText("Edit buffer only; nothing is permanently stored. No automatic Undo.");
   }
-  const readonlyNote=()=>metadata?.batch_scope==='guitar-settings'
+  const readonlyNote=()=>metadata?.batch_scope==='dynacab'
+    ?tcText("Request up to four native Dyna-Cab controls, or one separate explicit mode change. Cab 1/A/IR1 only. Shared scenes may change. No Store or automatic Undo.")
+    :metadata?.batch_scope==='guitar-settings'
     ?tcText("General controls remain read-only. Request up to three measured existing Amp, Drive, Chorus, Delay or Reverb settings through one REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
     :metadata?.batch_scope==='amp-delay-reverb'
     ?tcText("General controls remain read-only. Request up to three measured existing Amp, Delay or Reverb settings through one REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
@@ -255,5 +287,5 @@ window.AFX3ReviewedEdit = (() => {
     ?tcText("General controls remain read-only. Use the request field for one measured current-sound adjustment through REVIEW, CONFIRM and SEND. No Store or automatic Undo.")
     :ticket()?.change?.family ? tcText("Edit buffer only; nothing is permanently stored. No automatic Undo.") : tcText("General controls remain read-only. This opt-in proposal edits only Amp 1/channel A Gain or Mid through REVIEW, CONFIRM and SEND. No Store or automatic Undo.");
   const completionNote=()=>tcText(". This edit stays unsaved. There is no automatic Undo.");
-  return {active,prepare,review,restart,renderConfirm,consentChanged,arm,send,invalidate,poll,lockCards,renderRail,readonlyNote,completionNote};
+  return {active,prepare,review,restart,renderConfirm,consentChanged,arm,send,invalidate,poll,lockCards,renderRail,readonlyNote,completionNote,cabinetSource,planningChanged};
 })();
