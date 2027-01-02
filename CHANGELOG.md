@@ -4,6 +4,15 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Manual recording comparison
+- Add authorized, bounded PCM WAV uploads to the existing shared measurement
+  service. Reuse its validity, bands, LUFS/stereo/dynamics and named-baseline
+  comparison. Keep the existing capture-path and scene-balance APIs unchanged.
+- Extend the shared Compare popover with reference/output inputs, baseline
+  selection, cancellation/stale-result protection and explicit missing facts.
+  Audio is not saved; measurements have bounded in-memory reuse. No device,
+  planner, capture adapter, automatic refinement or aggregate tone score.
+
 ### Native Axe-Fx III Dyna-Cab request caller
 - Add an exclusive opt-in for existing Cab1/A/IR1 through the normal request,
   Review, Confirm and SEND. Reuse the qualified native and shared batch writers

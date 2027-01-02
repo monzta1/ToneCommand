@@ -34,7 +34,7 @@ from fm9.device import FM9, FM9NotFound, ReadOnly, get_cab_slots, get_store_slot
 from fm9.registry import Registry
 from fm9 import (acquire, ai_settings, artist_pack, axechange, bundlefile, cabfile,
                  describe, designs, diagnostics, editbuffer, gallery, gallery_install,
-                 gift_of_tone, health, installed_packs, measure, nam_intake, planner, presetfile,
+                 gift_of_tone, health, installed_packs, measure, measurement_uploads, nam_intake, planner, presetfile,
                  recipe_capture, recipes as recipebook, rigprofile, scratch_build, share,
                  sound_check, starter_template, tone_match)
 # `slots` is a local variable in more than one function here, so the module
@@ -5334,12 +5334,38 @@ def _capture_path(raw: str) -> Path | None:
     return p
 
 
+_measurement_uploads = measurement_uploads.Uploads()
+
+
+@app.get('/measure-compare.js')
+def measure_compare_script():
+    return FileResponse(resource_path('ui', 'measure-compare.js'), media_type='text/javascript')
+
+
+@app.get('/measure-compare.css')
+def measure_compare_style():
+    return FileResponse(resource_path('ui', 'measure-compare.css'), media_type='text/css')
+
+
+@app.post('/api/measure/upload')
+def api_measure_upload(body: dict):
+    try:
+        return _measurement_uploads.upload(body)
+    except measurement_uploads.UploadError as error:
+        return JSONResponse({'error': str(error)}, status_code=error.status)
+
+
 @app.post("/api/measure")
 def api_measure(body: dict):
     """The measurement ears on one capture (#101 #102 #103): validity
     first, then bands, loudness, stereo, dynamics and the findings the
     policy file enforces, each with its class and baseline. Reads the
     file; writes nothing; touches no device."""
+    if 'upload' in body or 'baseline_upload' in body:
+        try:
+            return _measurement_uploads.compare(body)
+        except measurement_uploads.UploadError as error:
+            return JSONResponse({'error': str(error)}, status_code=error.status)
     p = _capture_path(str(body.get("path") or ""))
     if p is None:
         return JSONResponse({"error": "say which capture: a .wav under the captures folder"},

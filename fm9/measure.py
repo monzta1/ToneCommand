@@ -30,7 +30,7 @@ import math
 import wave
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from fm9.paths import resource_path
 
 import numpy as np
@@ -84,11 +84,13 @@ def _rule(pol: dict, rule_id: str) -> dict:
 
 # --- files ---------------------------------------------------------------------------
 
-def load_wav(path: str | Path) -> tuple[int, np.ndarray]:
+def load_wav(path: str | Path | BinaryIO) -> tuple[int, np.ndarray]:
     """(rate, float32 array frames x channels) from a 16-bit PCM WAV."""
-    with wave.open(str(path), "rb") as w:
+    source = str(path) if isinstance(path, (str, Path)) else path
+    name = Path(path).name if isinstance(path, (str, Path)) else "uploaded WAV"
+    with wave.open(source, "rb") as w:
         if w.getsampwidth() != 2:
-            raise MeasureError(f"{Path(path).name}: not 16-bit PCM")
+            raise MeasureError(f"{name}: not 16-bit PCM")
         rate, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
         raw = w.readframes(n)
     x = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
@@ -366,14 +368,14 @@ class Measurement:
         return d
 
 
-def measure(path: str | Path, request: str | None = None, pol: dict | None = None) -> Measurement:
+def measure(path: str | Path | BinaryIO, request: str | None = None, pol: dict | None = None) -> Measurement:
     """Everything about one capture. `request` is the player's words, if
     any: the only thing that turns a width reading into an intent finding."""
     pol = pol or policy()
     rate, x = load_wav(path)
     ok, why = validity(x, rate, pol)
     m = Measurement(ok, why, rate, int(len(x)), int(x.shape[1]))
-    m.evidence = {"source": str(path), "captures": 1,
+    m.evidence = {"source": str(path) if isinstance(path, (str, Path)) else "manually uploaded WAV", "captures": 1,
                   "repeatability": "single capture; no repeat interval measured"}
     if not ok:
         m.status = "invalid"

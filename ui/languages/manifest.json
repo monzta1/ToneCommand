@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "catalog_version": "1.5.16-lang.2",
-  "catalog_sha256": "e40dee95f159612010e15632c45cf7f83118fb9859828c57f89aa979fd9ba293",
+  "catalog_sha256": "c05c6cb54fa0e06e4756e911158bc731aac10b4aa9e402c61f12a8a3b856fa1c",
   "app_version": "1.6.11",
   "base_language": "en",
   "available": [
@@ -26,6 +26,6 @@
   "engine": "i18next",
   "engine_version": "26.5.5",
   "engine_sha256": "da9b1d487188c3ef5b252ddefb0d8e2162c171d19cc82e59a8ff6b9cfd95f57d",
-  "key_count": 774,
+  "key_count": 815,
   "coverage": "Initial shipped markup and marked FX3/controller messages; live plans and device/user text excluded."
 }

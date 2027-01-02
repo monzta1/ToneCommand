@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TONECOMMAND</title>
+<link rel="stylesheet" href="/measure-compare.css">
 <style>
   /* The `hidden` attribute only carries `display: none` from the browser's own
      stylesheet, so ANY author rule setting display beats it. Three elements
@@ -2403,6 +2404,7 @@
     background: rgba(8,14,22,0.98); border: 1px solid var(--cyan-dim);
     border-radius: 4px; padding: 14px; width: 420px;
   }
+  .recording-compare {margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem;}
 
   /* Utility drawers */
   #drawer {
@@ -3980,6 +3982,7 @@
           <button class="small" id="recb" disabled>RECALL B</button>
         </div>
         <div class="hint">Compare either version without losing the other.</div>
+        <details class="recording-compare"><summary>COMPARE RECORDINGS</summary><div data-measure-compare></div></details>
       </div>
     </span>
     <span class="spacer"></span>
@@ -4335,6 +4338,7 @@
 
 <script src="/language/i18next.min.js"></script>
 <script src="/language/tc-language.js"></script>
+<script src="/measure-compare.js" defer></script>
 <script src="/axefx3-reviewed-edit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
