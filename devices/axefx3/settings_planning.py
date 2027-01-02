@@ -19,6 +19,7 @@ from .staged_model_writer import StagedModelWriter,SOURCES
 from .batch_settings import BatchSettingsWriter
 from .settings_schema import SCALAR_SCHEMA
 from .batch_profiles import BATCH_WRITER_TYPES,SCOPES,scope_for
+from . import dynacab_planning as dynacab
 
 WRITER_TYPES = (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES)
 CONSUMER_BATCH_LIMIT = 2
@@ -59,6 +60,8 @@ FIELDS = dict(kind=None, block=None, instance=1, param=None, value=None,
 
 def batch_proposal(actions,preset,scene,scope='reverb'):
     """The consuming pilot is narrower than the unregistered eight-row core."""
+    if scope == 'dynacab':
+        return dynacab.proposal(actions,preset,scene)
     if type(scope) is not str or scope not in SCOPES:
         raise ValueError('Unknown measured batch scope')
     profile=SCOPES[scope]
@@ -158,6 +161,8 @@ class Context:
 
 def inspect(dev):
     """Fresh complete observation plus measured independent scalar displays."""
+    if type(dev) is dynacab.DynaCabBatchWriter:
+        return dynacab.inspect(dev)
     if type(dev) not in WRITER_TYPES:
         raise ReadOnly('The explicit measured settings writer must be selected')
     with dev._lock:
@@ -226,6 +231,8 @@ def inspect(dev):
 
 
 def system_for(context):
+    if type(context) is dynacab.Context:
+        return dynacab.SYSTEM
     if context.batch:
         return SYSTEM.replace('one scalar adjustment per proposal, not a new preset or multiple steps',
             SCOPES[context.batch_scope].description+' in one reviewed batch, not a new preset')
@@ -236,6 +243,8 @@ def system_for(context):
 
 
 def schema_for(context):
+    if type(context) is dynacab.Context:
+        return deepcopy(dynacab.SCHEMA)
     if context.batch:
         schema=deepcopy(SCALAR_SCHEMA)
         schema['properties']['actions']['maxItems']=SCOPES[context.batch_scope].limit
@@ -244,6 +253,8 @@ def schema_for(context):
 
 
 def plan_note(context):
+    if type(context) is dynacab.Context:
+        return dynacab.plan_note(context)
     lines = ['DEVICE LIMITS: Axe-Fx III, measured current sound only.',
         'One set_param action on an available instance 1/channel A setting below.',
         'No add_block, reorder, model/cab selection, level, channel, bypass, scene,',
@@ -292,6 +303,8 @@ def plan_note(context):
 
 
 def validate(raw, context):
+    if type(context) is dynacab.Context:
+        return dynacab.validate(raw,context)
     if type(raw) is not dict or set(raw)-{'summary','clarification','actions'}:
         raise ValueError('Malformed FX3 planner reply')
     summary,question = raw.get('summary'),raw.get('clarification')
@@ -334,6 +347,12 @@ def plan_for(host, body, cancel=None, on_status=None):
         dev = host.device_context().adapter
         if host._gig_mode['on'] or host._profile['loaded'] or host._plan_revisions:
             raise ReadOnly('Finish the pending plan, disable Gig Lock and use the live current sound')
+        if type(dev) is not dynacab.DynaCabBatchWriter and getattr(body,'cabinet_source',None) is not None:
+            raise ReadOnly('This caller has no explicit cabinet-source selection; the request was not lowered to an IR')
+        if type(dev) is dynacab.DynaCabBatchWriter and getattr(body,'cabinet_source',None) != 'dynacab':
+            return dict(summary='Factory IR, User IR and native Dyna-Cab are distinct cabinet sources.',
+                clarification='This bounded caller supports native Dyna-Cab only. Choose Dyna-Cab, or keep the current cabinet unchanged. Factory/User IR selection needs its own qualified writer.',
+                actions=[])
         context = inspect(dev)
     if not host._hold_settings(cancel,on_status):
         return dict(error='stopped')

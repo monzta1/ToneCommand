@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from fm9.device import ReadOnly
 from .batch_settings import BatchSettingsWriter
+from .dynacab_planning import DynaCabBatchWriter
 
 
 class MultiFamilySettingsWriter(BatchSettingsWriter):
@@ -34,12 +35,16 @@ GUITAR=BatchScope('guitar-settings',3,MULTIFAMILY.targets | frozenset({
     'up to three existing measured Amp, Drive, Chorus, Delay or Reverb settings',
     'One to three set_param actions for existing qualified Amp1/A, Drive1/A, '
     'Chorus1/A, Delay1/A or Reverb1/A settings only.')
-SCOPES=MappingProxyType({scope.name:scope for scope in (REVERB,MULTIFAMILY,GUITAR)})
-BATCH_WRITER_TYPES=(BatchSettingsWriter,MultiFamilySettingsWriter,GuitarSettingsWriter)
+DYNACAB=BatchScope('dynacab',4,frozenset(),
+    'up to four native Dyna-Cab controls, or one separate explicit mode change',
+    'Use only measured Cab1/A/IR1 Dyna-Cab controls; never substitute a legacy IR.')
+SCOPES=MappingProxyType({scope.name:scope for scope in (REVERB,MULTIFAMILY,GUITAR,DYNACAB)})
+BATCH_WRITER_TYPES=(BatchSettingsWriter,MultiFamilySettingsWriter,GuitarSettingsWriter,DynaCabBatchWriter)
 
 
 def scope_for(writer):
     if type(writer) is BatchSettingsWriter:return REVERB
     if type(writer) is MultiFamilySettingsWriter:return MULTIFAMILY
     if type(writer) is GuitarSettingsWriter:return GUITAR
+    if type(writer) is DynaCabBatchWriter:return DYNACAB
     raise ReadOnly('An exact explicitly selected batch writer is required')

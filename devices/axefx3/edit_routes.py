@@ -23,6 +23,7 @@ from .staged_model_writer import StagedModelWriter
 from .batch_settings import BatchSettingsWriter
 from .batch_profiles import BATCH_WRITER_TYPES,MultiFamilySettingsWriter,GuitarSettingsWriter,scope_for
 from .edit_workflow import EditWorkflow
+from .dynacab_planning import DynaCabBatchWriter, SOURCE_CHOICES
 
 OTHER_WRITER_FLAGS = ('TONECOMMAND_AXEFX3_REVIEWED_AMP',
     'TONECOMMAND_AXEFX3_REVIEWED_AMP_BETA5', 'TONECOMMAND_AXEFX3_REVIEWED_AMP_3302',
@@ -45,10 +46,12 @@ def configured_writer():
     batch = os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302') == '1'
     multi = os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302') == '1'
     guitar = os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302') == '1'
+    dynacab = os.environ.get('TONECOMMAND_AXEFX3_AI_DYNACAB_3302') == '1'
     release3302 = os.environ.get('TONECOMMAND_AXEFX3_REVIEWED_AMP_3302') == '1'
-    if ai or transitions or models or staged or batch or multi or guitar:
-        if sum((ai,transitions,models,staged,batch,multi,guitar))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS):
+    if ai or transitions or models or staged or batch or multi or guitar or dynacab:
+        if sum((ai,transitions,models,staged,batch,multi,guitar,dynacab))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS):
             return None
+        if dynacab:return DynaCabBatchWriter
         if guitar:return GuitarSettingsWriter
         if multi:return MultiFamilySettingsWriter
         if batch:return BatchSettingsWriter
@@ -72,7 +75,8 @@ def connect(chassis):
     batch=os.environ.get('TONECOMMAND_AXEFX3_AI_BATCH_3302')=='1'
     multi=os.environ.get('TONECOMMAND_AXEFX3_AI_MULTIFAMILY_3302')=='1'
     guitar=os.environ.get('TONECOMMAND_AXEFX3_AI_GUITAR_BATCH_3302')=='1'
-    if (ai or transitions or models or staged or batch or multi or guitar) and (sum((ai,transitions,models,staged,batch,multi,guitar))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
+    dynacab=os.environ.get('TONECOMMAND_AXEFX3_AI_DYNACAB_3302')=='1'
+    if (ai or transitions or models or staged or batch or multi or guitar or dynacab) and (sum((ai,transitions,models,staged,batch,multi,guitar,dynacab))!=1 or any(os.environ.get(k)=='1' for k in OTHER_WRITER_FLAGS)):
         raise ReadOnly('The shared AI writer cannot overlap another writer')
     if not enabled():
         from .adapter import AxeFxIII
@@ -117,6 +121,14 @@ class MultiBatchTransition(Transition):
 
 class MultiBatchConfirmation(Confirmation):
     actions: list[dict] = Field(min_length=1,max_length=3)
+
+
+class DynaBatchTransition(Transition):
+    actions: list[dict] = Field(min_length=1,max_length=4)
+
+
+class DynaBatchConfirmation(Confirmation):
+    actions: list[dict] = Field(min_length=1,max_length=4)
 
 
 def register(app, host):
@@ -164,6 +176,10 @@ def register(app, host):
             dev = selected()
             if dev is None:
                 return dict(configured=False, available=False)
+            if type(dev) is DynaCabBatchWriter:
+                return dict(configured=True,available=False,ai_planning=True,batch=True,
+                    batch_scope='dynacab',batch_limit=4,cabinet_sources=[dict(c) for c in SOURCE_CHOICES],
+                    reason='Request native Dyna-Cab changes through the shared Review, Confirm and SEND. Cab1/A/IR1 only; no Store.')
             if type(dev) in (SettingsWriter,CurrentSoundWriter,ModelCurrentWriter,StagedModelWriter,*BATCH_WRITER_TYPES):
                 return dict(configured=True, available=False, ai_planning=True,
                     batch=type(dev) in BATCH_WRITER_TYPES,
@@ -219,21 +235,21 @@ def register(app, host):
         return result
 
     @app.post('/api/axefx3/edit/review')
-    def review(body: Transition | BatchTransition | MultiBatchTransition, request: Request):
+    def review(body: Transition | BatchTransition | MultiBatchTransition | DynaBatchTransition, request: Request):
         dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
         if len(body.actions)>limit:
             flow.discard();return refused('This writer does not accept that many actions per review',422)
         return call(request, 'review', **body.model_dump())
 
     @app.post('/api/axefx3/edit/confirm')
-    def confirm(body: Confirmation | BatchConfirmation | MultiBatchConfirmation, request: Request):
+    def confirm(body: Confirmation | BatchConfirmation | MultiBatchConfirmation | DynaBatchConfirmation, request: Request):
         dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
         if len(body.actions)>limit:
             flow.discard();return refused('This writer does not accept that many actions per review',422)
         return call(request, 'confirm', **body.model_dump())
 
     @app.post('/api/axefx3/edit/send')
-    def send(body: Confirmation | BatchConfirmation | MultiBatchConfirmation, request: Request):
+    def send(body: Confirmation | BatchConfirmation | MultiBatchConfirmation | DynaBatchConfirmation, request: Request):
         dev=selected();limit=scope_for(dev).limit if type(dev) in BATCH_WRITER_TYPES else 1
         if len(body.actions)>limit:
             flow.discard();return refused('This writer does not accept that many actions per review',422)

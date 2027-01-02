@@ -4,6 +4,15 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Native Axe-Fx III Dyna-Cab request caller
+- Add an exclusive opt-in for existing Cab1/A/IR1 through the normal request,
+  Review, Confirm and SEND. Reuse the qualified native and shared batch writers
+  for up to four unique controls or one separate explicit mode change.
+- Keep Factory IR, User IR and Dyna-Cab distinct in a compact request selector;
+  unsupported IR requests clarify before planning. Show names and physical
+  units in the existing review. No hidden conversion, new transport, level,
+  routing, other channel/slot, controller, Store or default write permission.
+
 ### Unregistered Axe-Fx III Dyna-Cab component
 - Record58 native cabinet choices and four microphones, keeping editor display
   numbers separate from native ordinals. Add captured mode, cabinet, mic,

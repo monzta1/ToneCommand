@@ -13,6 +13,13 @@
      something is not a suggestion, so it is stated once, here, rather than
      rediscovered one element at a time. */
   [hidden] { display: none !important; }
+  .afx3cabsource { display: grid; grid-template-columns: auto minmax(160px, 320px);
+    align-items: center; gap: 8px 14px; padding: 12px 20px;
+    border-top: 1px solid var(--line); }
+  .afx3cabsource label { color: var(--text); }
+  .afx3cabsource select { padding: 8px 12px; color-scheme: dark; }
+  .afx3cabsource .hint { grid-column: 1 / -1; margin: 0; }
+  @media (max-width: 600px) { .afx3cabsource { grid-template-columns: 1fr; } }
 
   /* Two ways to work, one at a time. */
   .tabs { display: flex; gap: 0; margin: 26px 0 18px; }
@@ -8992,6 +8999,8 @@ function renderPlanCards(plan, filter) {
     // The reviewed III reset has an independently observed source model.
     // Render that server-owned preview, never an inferred FM9 type value.
     const change = plan.afx3_ticket?.change || plan.change;
+    const dynaReview = plan.afx3_edit && change?.source === 'dynacab'
+      ? change.changes?.[ai] : null;
     const modelReview = plan.afx3_edit && plan.actions.length === 1
       && a.kind === 'set_type' && change?.model_reset ? change : null;
     const meta = setParam ? (lastParams || {})[a.param] : null;
@@ -9014,7 +9023,7 @@ function renderPlanCards(plan, filter) {
     const before = beforeRaw === undefined || beforeRaw === null ? 'Not read' : beforeRaw;
     // Both branches are model- or device-originated strings. Escape here,
     // once, before either enters the review table.
-    const after = modelReview ? esc(String(modelReview.after)) : setParam ? esc(String(a.value))
+    const after = dynaReview ? esc(String(dynaReview.after)) : modelReview ? esc(String(modelReview.after)) : setParam ? esc(String(a.value))
       : named ? esc(String(a.type_name != null ? a.type_name : a.value))
       : esc(describe(a));
     // Inline editing: a numeric set_param with a published range becomes a
@@ -9060,7 +9069,7 @@ function renderPlanCards(plan, filter) {
     <div class="plan-card${vclass}${isEdited ? ' edited' : ''}">
       <div class="reviewstatus" aria-label="${errs.length ? 'blocked' : (warns.length ? 'warning' : 'valid')}">${errs.length ? '✕' : (warns.length ? '△' : '✓')}</div>
       <div class="reviewtarget" title="${esc(target)}">${esc(target)}</div>
-      <div class="reviewwhat"><div class="what">${esc(meta && meta.label ? meta.label : describe(a))}</div>${rationale}${editReset}</div>
+      <div class="reviewwhat"><div class="what">${esc(dynaReview ? dynaReview.control : meta && meta.label ? meta.label : describe(a))}</div>${rationale}${editReset}</div>
       <div class="reviewbefore" title="${esc(String(before))}">${esc(String(before))}</div>
       ${afterCell}
       <div class="reviewimpact">${esc(impact)}</div>
@@ -10488,7 +10497,10 @@ async function talk() {
 // one) can never grow a quieter copy that leaves somebody staring at a dead
 // button for minutes. Returns the plan; throws on error or STOP.
 async function streamPlan(payload) {
+  const cabinetSource=window.AFX3ReviewedEdit?.cabinetSource?.();
+  if(cabinetSource)payload={...payload,cabinet_source:cabinetSource};
   chatBusy = true;
+  window.AFX3ReviewedEdit?.planningChanged?.(true);
   chatStarted = Date.now();
   startChatTicker();
   chatAlive = Date.now();
@@ -10542,6 +10554,7 @@ async function streamPlan(payload) {
   } finally {
     clearInterval(tick);
     chatBusy = false;
+    window.AFX3ReviewedEdit?.planningChanged?.(false);
     stopChatTicker();
     chatBuilding = false;
     chatQueued = '';

@@ -1,5 +1,21 @@
 # Architecture
 
+## Native Dyna-Cab requests through the shared workflow,2 January2027
+
+`dynacab_planning.py` supplies a strict recorded-catalog note, current-context
+inspection and all-or-none native action validator. Its explicit exclusive
+caller reuses both `BatchSettingsWriter` and the qualified `DynaCabWriter`;
+there is no second transaction or copied MIDI writer. Existing scalar batch
+types/defaults keep their own boundaries. Default connections stay read-only.
+The opt-in offers up to four Cab1/A/IR1 selector/placement edits, or one separate
+explicit mode change. Factory IR, User IR and native Dyna-Cab remain distinct
+in the existing request screen. Factory/User IR writes are not enabled by this
+caller and produce a clarification, never an IR fallback. The existing shared
+Review/Confirm/SEND shows server-owned names and units. No per-family screen,
+other slot/channel, level, bypass, routing, controller or Store permission.
+`server.py` has9,479 lines. Software, native caller and real-provider/browser
+acceptance are separate; see docs/AFX3-DYNACAB-REQUESTS.md.
+
 ## Unregistered native Dyna-Cab component, 1 January 2027
 
 `dynacab_map.py` separates native names/ordinals from editor display numbers.
