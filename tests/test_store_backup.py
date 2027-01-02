@@ -76,7 +76,7 @@ def test_store_reads_and_saves_the_slot_before_storing(dev, tmp_path):
     assert path.parent.parent.name == "sim"            # never mixed with a real unit
     assert path.name == "140-Sim_Preset_140.syx"
     pf = presetfile.parse(path.read_bytes())
-    assert pf.name == "Sim Preset 140" and pf.source_slot == 140
+    assert pf.name == "Sim Preset 140" and pf.source_slot == p.STORED_DUMP_HEADER_SLOT
     assert "Sim Preset 140" in b.line and str(path) in b.line
 
 
@@ -364,3 +364,25 @@ def test_a_header_mismatch_is_not_retried(dev):
                        match="header names preset 141, not 140"):
         dev.read_preset_dump(140)
     assert [x[0] for x in sent].count(p.FN_STORED_PRESET_READ) == 1
+
+
+def _raw_dump(slot, name, header=None):
+    from fm9.sim import sim_dump_frames
+    frames = sim_dump_frames(slot, {"name": name})
+    if header is not None:
+        frames[0] = p.envelope(0x77, [(header >> 7) & 0x7F, header & 0x7F, 0x00, 0x40, 0x00])
+    return bytes(b for f in frames for b in f)
+
+
+def test_the_units_fixed_header_and_a_slot_header_are_both_accepted(tmp_path):
+    # Measured 2027-01-02: the FM9 answers fn 0x03 for every slot with a
+    # 0x7F 0x00 header, the stored name and the stored body.
+    for header in (None, 140):
+        out = slot_backup.save(140, "Lead", _raw_dump(140, "Lead", header), base=tmp_path / str(header))
+        assert out.exists()
+
+
+def test_a_backup_whose_name_is_not_the_slots_is_refused_and_removed(tmp_path):
+    with pytest.raises(slot_backup.BackupFailed, match="holds 'Other', but the slot is named 'Lead'"):
+        slot_backup.save(140, "Lead", _raw_dump(140, "Other"), base=tmp_path)
+    assert not any(tmp_path.rglob("*.syx"))

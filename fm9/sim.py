@@ -206,7 +206,9 @@ def sim_dump_frames(slot: int, preset: dict, model: int = p.MODEL_FM9) -> list:
         footer = _fold_footer(chunks)
     else:
         chunks, footer = dump
-    return [p.envelope(0x77, [(slot >> 7) & 0x7F, slot & 0x7F, 0x00, 0x40, 0x00],
+    # The real unit names no slot here: 0x7F 0x00 for every preset.
+    hdr = p.STORED_DUMP_HEADER_SLOT
+    return [p.envelope(0x77, [(hdr >> 7) & 0x7F, hdr & 0x7F, 0x00, 0x40, 0x00],
                        model=model),
             *[p.envelope(0x78, list(c), model=model) for c in chunks],
             p.envelope(0x79, list(footer), model=model)]
@@ -338,7 +340,7 @@ class SimFM9Core:
 
     # ---- #350: stored-preset dump read (fn 0x03) ------------------------
     # The unit answers a request for a stored preset with the same 0x77 /
-    # 0x78 / 0x79 stream a preset file holds, header naming the preset. A
+    # 0x78 / 0x79 stream a preset file holds, header marked 0x7F 0x00 (as the real unit does). A
     # preset that arrived as a dump reads back as exactly that body (renamed
     # if it was renamed since); any other preset reads back as a one-chunk
     # body carrying its name. Parameter edits are not modelled in the body.
@@ -359,8 +361,13 @@ class SimFM9Core:
         if preset is None:
             self.st._load(slot)
             preset = self.st.presets[slot]
-        frames = sim_dump_frames(slot if fault != "wrong_slot" else slot ^ 1,
-                                 preset, self.model)
+        frames = sim_dump_frames(slot, preset, self.model)
+        if fault == "wrong_slot":
+            # A header naming another preset: neither this slot nor the
+            # unit's fixed 0x7F 0x00 marker.
+            other = slot ^ 1
+            frames[0] = p.envelope(0x77, [(other >> 7) & 0x7F, other & 0x7F, 0x00, 0x40, 0x00],
+                                   model=self.model)
         if fault == "garbage":
             frames[1] = list(frames[1])
             frames[1][-2] ^= 0x01

@@ -100,10 +100,16 @@ def save(slot: int, name: str, raw: bytes, base: Path | None = None) -> Path:
         path.unlink(missing_ok=True)
         raise BackupFailed(f"the backup of slot {p.slot_label(slot)} did not "
                            f"verify on disk: {e}") from e
-    if pf.source_slot != slot:
+    if not p.stored_dump_header_ok(pf.source_slot, slot):
         path.unlink(missing_ok=True)
         raise BackupFailed(f"the backup of slot {p.slot_label(slot)} names "
                            f"preset {pf.source_slot} in its header")
+    # The unit's header does not name the slot, so the dump's own name is
+    # what ties it to the slot that was asked for.
+    if (pf.name or "").strip() != (name or "").strip():
+        path.unlink(missing_ok=True)
+        raise BackupFailed(f"the backup of slot {p.slot_label(slot)} holds "
+                           f"{pf.name!r}, but the slot is named {name!r}")
     return path
 
 

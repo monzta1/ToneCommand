@@ -788,7 +788,7 @@ class FM9:
                 except presetfile.PresetFileError as e:
                     problem = f"the dump did not parse: {e}"
                 else:
-                    if pf.source_slot == preset:
+                    if p.stored_dump_header_ok(pf.source_slot, preset):
                         return raw
                     problem = (f"the dump's header names preset "
                                f"{pf.source_slot}, not {preset}")

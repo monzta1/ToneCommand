@@ -17,8 +17,13 @@ Notable changes to ToneCommand. Dates are UTC.
   named) backup back through the same whitelist, backing up first again.
   The read request has its own send guard; the main allowlist, the store
   whitelist and the never-brick guard are unchanged. The fn 0x03 read is
-  adapted from FracTone (MIT) and is not yet confirmed on this project's
-  own unit; `tools/read_slot_dump.py` exercises it read-only.
+  adapted from FracTone (MIT). On a real FM9 it returns each slot's own
+  stored body, but the dump header names preset 0x7F 0x00 for every slot,
+  not the slot asked for. So a backup is tied to its slot by the dump's
+  embedded name matching the slot's name, and a mismatch refuses the store.
+  Checked read-only on a unit: slots 0, 510 and 511 each returned their own
+  name and bytes, two reads were identical, and the loaded preset and an
+  unsaved edit were untouched. `tools/read_slot_dump.py` runs that check.
 
 ### Manual recording comparison
 - Add authorized, bounded PCM WAV uploads to the existing shared measurement
