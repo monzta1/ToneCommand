@@ -111,7 +111,7 @@ def test_a_failed_backup_refuses_an_install_before_the_buffer_is_touched(dev, tm
 
 def test_a_backup_that_cannot_be_written_refuses_the_store(dev, tmp_path, monkeypatch):
     blocker = tmp_path / "not_a_dir"
-    blocker.write_text("x")
+    blocker.write_text("x", encoding="utf-8")
     monkeypatch.setenv("TONECOMMAND_BACKUP_DIR", str(blocker))
     sent = _recording(dev)
     with pytest.raises(slot_backup.BackupFailed):
