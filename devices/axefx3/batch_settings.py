@@ -51,10 +51,17 @@ class BatchReview:
     expires: float
 
     def preview(self):
-        labels={'DISTORT':'Amp','REVERB':'Reverb','DELAY':'Delay','FUZZ':'Drive',
+        if all(c.get('source') == 'dynacab' for c in self.changes):
+            return dict(batch=True,count=len(self.edits),family='CABINET',source='dynacab',
+                control='Dyna-Cab controls',blocks=['Cab 1/A/IR1'],
+                changes=deepcopy(list(self.changes)),stored=False,shared_channel=True,
+                warning='Native Dyna-Cab only. Other scenes sharing Cab A share these settings. '
+                    'Mode conversion is a separate explicit proposal. No hidden IR fallback, '
+                    'level, bypass, routing, controller or Store. No automatic retry or Undo.')
+        labels={'DISTORT':'Amp','REVERB':'Reverb','DELAY':'Delay','FUZZ':'Drive','CABINET':'Cab',
             'COMP':'Compressor','GEQ':'Graphic EQ','CHORUS':'Chorus','PHASER':'Phaser'}
         return dict(batch=True,count=len(self.edits),family='BATCH',control='Measured settings',
-            blocks=list(dict.fromkeys(labels.get(e.family,e.family)+' 1/A' for e in self.edits)),
+            blocks=list(dict.fromkeys(labels.get(c['family'],c['family'])+' 1/A' for c in self.changes)),
             changes=deepcopy(list(self.changes)),stored=False,shared_channel=True,
             warning='One finite batch on existing channel A. Shared scenes use the changed settings. '
                 'No model, level, bypass, route, controller or Store changes. '
@@ -63,6 +70,7 @@ class BatchReview:
 
 class BatchSettingsWriter(SettingsWriter):
     """Same exact SET boundary; no app activation or second MIDI owner."""
+    LIMIT = MAX_SETTINGS
 
     def review_setting(self, edit):
         with self._lock:
@@ -72,12 +80,12 @@ class BatchSettingsWriter(SettingsWriter):
     def review_settings(self, edits):
         with self._lock:
             self._batch_review, self._review = None, None
-            if (type(edits) is not tuple or not 1 <= len(edits) <= MAX_SETTINGS
-                    or any(type(edit) is not SettingEdit for edit in edits)):
-                raise ValueError('One to eight exact immutable SettingEdit objects required')
-            checked = tuple(SettingEdit(e.preset, e.family, e.param_id, e.value) for e in edits)
+            if (type(edits) is not tuple or not 1 <= len(edits) <= self.LIMIT
+                    or any(type(edit) is not self.EDIT_TYPE for edit in edits)):
+                raise ValueError('A bounded tuple of exact immutable measured edits is required')
+            checked = tuple(self.outp._checked_edit(e) for e in edits)
             if (len({e.preset for e in checked}) != 1
-                    or len({(e.family, e.param_id) for e in checked}) != len(checked)):
+                    or len({(e.fixture.effect_id, e.row.word) for e in checked}) != len(checked)):
                 raise ValueError('One preset and no repeated target settings')
             expires = time.monotonic() + 60
             self._identity()
