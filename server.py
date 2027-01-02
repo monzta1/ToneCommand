@@ -230,7 +230,7 @@ log = logging.getLogger("tonecommand.server")
 # MIDI rescan otherwise) and held in the module-level `_fm9`, which the test
 # suite injects directly and which therefore stays.
 from dataclasses import dataclass as _dataclass
-from typing import Any as _Any
+from typing import Any as _Any, Literal
 
 
 @_dataclass
@@ -2344,6 +2344,7 @@ def state_text(snap: dict) -> str:
 
 class PromptBody(BaseModel):
     prompt: str
+    cabinet_source: Literal['factory_ir','user_ir','dynacab'] | None = None
     #: This request builds a WHOLE RIG rather than adjusting the loaded one.
     #: Set by the UI's request routing. It cannot be recovered from the
     #: actions: "add delay, reverb and a chorus" and "build me a Vai rig" are
@@ -2934,6 +2935,10 @@ def api_state():
                     snap['ai_current_sound'] = True
                     snap['read_only_reason'] = ('Manual controls stay read-only. Use the request field for one '
                         'measured current-sound adjustment through Review/Confirm/Send. No Store.')
+                    from devices.axefx3.dynacab_planning import DynaCabBatchWriter
+                    if type(adapter) is DynaCabBatchWriter:
+                        snap['read_only_reason'] = ('Request up to four native Dyna-Cab controls, or one separate explicit mode change. '
+                            'Cab 1/A/IR1 only. Shared scenes may change. No Store or automatic Undo.')
             # #40: on the FM3, block bypass and channel are proven writes, so
             # the page offers those two (and only those) on its block chips.
             snap["block_switching"] = device_context().kind == "fm3"
@@ -3809,6 +3814,8 @@ def _plan_for(body: PromptBody, on_count=None, cancel=None, on_status=None):
     # settings, block on/off, channel and scene. The planner is told so in
     # its context (FM3_PLAN_NOTE) and validate_action refuses anything else
     # before Review, in words.
+    if kind != "axefx3" and body.cabinet_source is not None:
+        return {"error": "Explicit cabinet-source selection is qualified only in the native Axe-Fx III caller; no IR fallback.", "read_only": True}
     if kind == "axefx3":
         from devices.axefx3.settings_planning import WRITER_TYPES
         if type(device_context().adapter) in WRITER_TYPES:
