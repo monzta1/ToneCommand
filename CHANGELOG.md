@@ -4,6 +4,15 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+### Manual recording comparison
+- Add authorized, bounded PCM WAV uploads to the existing shared measurement
+  service. Reuse its validity, bands, LUFS/stereo/dynamics and named-baseline
+  comparison. Keep the existing capture-path and scene-balance APIs unchanged.
+- Extend the shared Compare popover with reference/output inputs, baseline
+  selection, cancellation/stale-result protection and explicit missing facts.
+  Audio is not saved; measurements have bounded in-memory reuse. No device,
+  planner, capture adapter, automatic refinement or aggregate tone score.
+
 ## 1.6.11 (2027-01-01)
 
 ### Measured guitar-settings batch caller
