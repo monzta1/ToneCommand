@@ -4,6 +4,8 @@ Notable changes to ToneCommand. Dates are UTC.
 
 ## Unreleased
 
+## 1.6.12 (2027-01-02)
+
 ### Manual recording comparison
 - Add authorized, bounded PCM WAV uploads to the existing shared measurement
   service. Reuse its validity, bands, LUFS/stereo/dynamics and named-baseline
